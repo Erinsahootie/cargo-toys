@@ -1,0 +1,87 @@
+{
+  "name": "moonwalk",
+  "description": "Slides backwards, hat-tip arms, sparkle finish",
+  "author": "example",
+  "duration": 2.4,
+  "loop": false,
+  "keyframes": [
+    {
+      "t": 0,
+      "pose": {
+        "body": {
+          "rotate": 0.08
+        },
+        "armL": 0.6,
+        "armR": -0.6,
+        "legL": 0.5,
+        "legR": -0.5,
+        "mouth": "grin"
+      }
+    },
+    {
+      "t": 0.6,
+      "ease": "easeInOut",
+      "dx": -70,
+      "facing": 1,
+      "pose": {
+        "body": {
+          "rotate": -0.08,
+          "y": -4
+        },
+        "armL": -0.6,
+        "armR": 0.6,
+        "legL": -0.5,
+        "legR": 0.5,
+        "head": {
+          "rotate": 0.15
+        }
+      }
+    },
+    {
+      "t": 1.2,
+      "ease": "easeInOut",
+      "dx": -70,
+      "pose": {
+        "body": {
+          "rotate": 0.08
+        },
+        "armL": 0.6,
+        "armR": -0.6,
+        "legL": 0.5,
+        "legR": -0.5
+      }
+    },
+    {
+      "t": 1.8,
+      "ease": "easeOut",
+      "pose": {
+        "armR": -2.9,
+        "head": {
+          "rotate": -0.3
+        },
+        "eyes": {
+          "shape": "wink"
+        },
+        "mouth": "grin"
+      },
+      "say": "Smooth, right?",
+      "emote": "\u2728",
+      "particles": {
+        "type": "sparkles",
+        "count": 18
+      }
+    },
+    {
+      "t": 2.4,
+      "ease": "easeInOut",
+      "pose": {
+        "armR": -0.25,
+        "head": {
+          "rotate": 0
+        },
+        "mouth": "smile"
+      }
+    }
+  ],
+  "character": "desk-trio"
+}

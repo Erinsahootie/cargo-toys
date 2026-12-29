@@ -1,0 +1,11 @@
+[Unit]
+Description=Cargo Toys-Build Break clubhouse bridge (outbound poll; idle unless Settings -> Clubhouse bridge is on)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/bin/buddy-bridge run
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

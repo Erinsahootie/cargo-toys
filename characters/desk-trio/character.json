@@ -1,0 +1,32 @@
+{
+  "id": "desk-trio",
+  "name": "Paperclip, Paper & Pencil",
+  "kind": "desk-trio",
+  "description": "Erin's desk trio (2026-12-26), original cartoon design, true 3D rendered (QtQuick3D procedural meshes, GPU) with contact + cast shadows. Paperclip: metallic double-loop wire, stick-figure arms and legs, jumps and bows. Sheet of paper: white ruled sheet, red margin, folded corner, normal-length stick arms and very small stubby stick legs, with NO eyes/brows/mouth/arms/legs at all while folding, rolling, flying or origami-folded (plain paper until flat again); rolls up into a scroll and unrolls, folds into a classic dart paper airplane and flies around, origami-folds into dove/mantis/crane/frog/boat and (showcase) a complex blue origami jet. Pencil: yellow body, wood/graphite point, pink eraser, stick-figure arms and legs. All three have cartoon eyes, eyebrows, mouths and rosy cheeks. These are the only characters; Dr/Angel/snails removed.",
+  "palette": {
+    "paperclip": "#cfd8dc",
+    "paper": "#ffffff",
+    "ruledLine": "#b9d2f2",
+    "margin": "#f2a9a9",
+    "pencil": "#ffc21c",
+    "eraser": "#ff9eb5",
+    "graphite": "#37474f",
+    "cheek": "#ff8aab"
+  },
+  "sprites": null,
+  "animations": [
+    "jump",
+    "bow",
+    "wave",
+    "dance",
+    "git-push",
+    "git-pull",
+    "git-merge",
+    "git-branch",
+    "paper-roll",
+    "paper-airplane",
+    "origami-dove",
+    "origami-mantis",
+    "origami-showcase"
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "name": "tea-party",
+  "description": "Sits, sips imaginary tea, pinky out, contented sigh",
+  "author": "example",
+  "duration": 3.2,
+  "loop": true,
+  "keyframes": [
+    {
+      "t": 0,
+      "pose": {
+        "body": {
+          "y": 26
+        },
+        "legL": 1.2,
+        "legR": -1.2,
+        "armR": -1.5,
+        "mouth": "smile",
+        "eyes": {
+          "shape": "happy"
+        }
+      }
+    },
+    {
+      "t": 0.9,
+      "ease": "easeInOut",
+      "pose": {
+        "body": {
+          "y": 26
+        },
+        "legL": 1.2,
+        "legR": -1.2,
+        "armR": -2.35,
+        "head": {
+          "rotate": -0.22
+        },
+        "mouth": "o",
+        "eyes": {
+          "open": 0.4
+        }
+      },
+      "particles": {
+        "type": "bubbles",
+        "count": 8
+      }
+    },
+    {
+      "t": 1.7,
+      "ease": "easeInOut",
+      "pose": {
+        "body": {
+          "y": 26
+        },
+        "legL": 1.2,
+        "legR": -1.2,
+        "armR": -1.5,
+        "head": {
+          "rotate": 0.1
+        },
+        "mouth": "grin",
+        "earL": 0.4,
+        "earR": -0.4
+      },
+      "emote": "\ud83c\udf75"
+    },
+    {
+      "t": 3.2,
+      "ease": "easeInOut",
+      "pose": {
+        "body": {
+          "y": 26
+        },
+        "legL": 1.2,
+        "legR": -1.2,
+        "armR": -1.5,
+        "mouth": "smile",
+        "eyes": {
+          "shape": "happy"
+        }
+      }
+    }
+  ],
+  "character": "desk-trio"
+}

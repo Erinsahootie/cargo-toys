@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+REAL="${BUDDY_REAL:-/usr/lib/desktop-buddy/desktop-buddy}"
+EXPECTED="${BUDDY_EXPECTED_VERSION:-0.34.0}"
+if [ ! -x "$REAL" ]; then
+  echo "desktop-buddy: binary not built yet. Build it, one line:" >&2
+  echo "sudo desktop-buddy-build" >&2; exit 1
+fi
+GOT="$("$REAL" --version 2>/dev/null)"
+if [ "$GOT" != "desktop-buddy $EXPECTED" ]; then
+  echo "desktop-buddy: stale binary ($GOT, expected desktop-buddy $EXPECTED); rebuild, one line:" >&2
+  echo "sudo desktop-buddy-build" >&2; exit 1
+fi
+exec "$REAL" "$@"

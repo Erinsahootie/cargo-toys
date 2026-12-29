@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Cargo Toys-Build Break
+Comment=Cargo Toys-Build Break — animated desktop companion (Dr. Useful)
+Exec=cargo-toys
+GenericName=Desktop companion
+Keywords=cargo;toys;build;break;buddy;paperclip;
+Icon=face-smile
+Categories=Utility;Amusement;
+X-GNOME-Autostart-enabled=true

@@ -1,0 +1,97 @@
+{
+  "name": "orbit-spin",
+  "description": "True 3D: full body spin with depth hop, head counter-turn",
+  "author": "example",
+  "duration": 2.0,
+  "loop": false,
+  "keyframes": [
+    {
+      "t": 0,
+      "pose": {
+        "body": {
+          "rotateY": 0,
+          "z": 0
+        },
+        "armL": {
+          "rotateZ": 1.57
+        },
+        "armR": {
+          "rotateZ": -1.57
+        },
+        "mouth": "grin"
+      }
+    },
+    {
+      "t": 0.7,
+      "ease": "easeInOut",
+      "pose": {
+        "body": {
+          "rotateY": 3.14,
+          "y": -46,
+          "z": -40
+        },
+        "head": {
+          "rotateY": -0.8
+        },
+        "armL": {
+          "rotateZ": 2.6,
+          "rotateX": 0.8
+        },
+        "armR": {
+          "rotateZ": -2.6,
+          "rotateX": -0.8
+        },
+        "legL": {
+          "rotateX": 0.9
+        },
+        "legR": {
+          "rotateX": -0.9
+        },
+        "mouth": "open"
+      },
+      "particles": {
+        "type": "stars",
+        "count": 20
+      },
+      "emote": "\ud83c\udf00"
+    },
+    {
+      "t": 1.4,
+      "ease": "easeInOut",
+      "pose": {
+        "body": {
+          "rotateY": 6.28,
+          "y": 0,
+          "z": 0
+        },
+        "head": {
+          "rotateY": 0
+        },
+        "armL": {
+          "rotateZ": 1.57
+        },
+        "armR": {
+          "rotateZ": -1.57
+        },
+        "mouth": "grin",
+        "eyes": {
+          "shape": "star"
+        }
+      },
+      "say": "Full 3D spin. GPU, baby."
+    },
+    {
+      "t": 2.0,
+      "ease": "easeOut",
+      "pose": {
+        "body": {
+          "rotateY": 6.28
+        },
+        "armL": 0.25,
+        "armR": -0.25,
+        "mouth": "smile"
+      }
+    }
+  ],
+  "character": "desk-trio"
+}
