@@ -1,3 +1,9 @@
+# ------------------------------------------------------------
+# Purpose: build definition — targets, QML module, resources,
+# and optional platform integrations.
+# UI links: registers the QML interface files with the host
+# executable; no runtime UI behaviour lives here.
+
 cmake_minimum_required(VERSION 3.21)
 project(desktop-buddy VERSION 0.34.0 LANGUAGES CXX)
 # SPDX-License-Identifier: GPL-3.0-or-later

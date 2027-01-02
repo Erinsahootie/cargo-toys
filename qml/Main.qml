@@ -1,5 +1,13 @@
+// ------------------------------------------------------------
+// Purpose: the desktop companion overlay — character, speech bubble,
+// right-click panel, settings, weather, toys, games, and effects.
+// UI links: the root window owns companion state; the character canvas,
+// speech bubble, control panel, settings section, fidget panel, and
+// game and destruction overlays are the named areas below. Host
+// services arrive through the Buddy context property from cpp/main.cpp.
+
 // Cargo Toys-Build Break — animated character living on the desktop.
-// Copyright (C) 2026 Erin and contributors
+// Copyright (C) 2026 Swirlbase Software and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Characters: Paperclip, Paper & Pencil — TRUE 3D GPU
 // (QtQuick3D procedural meshes, qml/DeskTrio3D.qml, loaded
@@ -17,7 +25,7 @@ Window {
     width: Screen.width; height: Screen.height
     opacity: captureHide ? 0 : 1 // hidden only while snapshot is taken
     title: "Cargo Toys-Build Break"
-    // Erin: settings/menus simple, understandable, elegant -- no
+    // product direction: settings/menus simple, understandable, elegant -- no
     // theming. One plain neutral palette for every menu, popover,
     // settings pane, palette and invite: flat light grey, dark text,
     // one quiet accent for the selected item only. Fully opaque.
@@ -95,18 +103,18 @@ Window {
     }
     // Compositor can drop/reset the input mask on show/resize
     // (layer-shell configure). Never trust a cached mask across
-    // geometry changes: force a fresh one (Erin: not clickable).
+    // geometry changes: force a fresh one (product direction: not clickable).
     onWidthChanged: { lastMaskKey = ""; updateMask(true) }
     onHeightChanged: { lastMaskKey = ""; updateMask(true) }
     onVisibleChanged: if (visible) { lastMaskKey = ""; updateMask(true) }
 
     property var cfg: JSON.parse(Buddy.settingsJson())
     property string character: "desk-trio" // only characters; old saved picks ignored
-    // Erin: one character at a time by default. All three at once
+    // product direction: one character at a time by default. All three at once
     // (Trio) is hidden in Settings -> General -> Characters only;
     // no menu entry. Solo pick also lives only in Settings.
     property bool trioAll: cfg.trioAll === true
-    // Erin 2026-12-29: crate is the front-and-centre DEFAULT
+    // product direction (2026-12-29): crate is the front-and-centre DEFAULT
     // character (replaces paperclip as default solo). Paperclip/
     // Paper/Pencil stay pickable in Settings; Trio unchanged.
     property string soloCharacter: (cfg.soloCharacter === "paperclip"
@@ -123,15 +131,18 @@ Window {
     property int loungeSide: 1   // -1 back on left edge, +1 back on right edge
     property double perimeterLean: 0
     property int dockHeight: cfg.dockHeight || 92
-    // Overlay placement (Joel on-box: talking bubble/sign sat below
+    // Overlay placement (reference-machine: talking bubble/sign sat below
     // the dock, unreadable). The bottom dockHeight band is reserved:
     // no speech bubble, status sign, invite, menu or settings panel
     // may enter it. Everything flips above the buddy first, below
     // only when that fits above the dock, then hard-clamps inside
     // an 8px margin on every side as the final word.
+    // UI: character placement on the desktop overlay.
     function clampOverlayX(x, w) {
         return Math.max(8, Math.min(width - w - 8, x))
     }
+    // Clamps the overlay y coordinate.
+    // UI: character placement on the desktop overlay.
     function clampOverlayY(y, h) {
         return Math.max(8, Math.min(
             Math.max(8, height - dockHeight - h - 8), y))
@@ -144,11 +155,17 @@ Window {
     // quadAmount stays 0 so shared pose code never blends to it.
     property double quadAmount: 0
     property double sitAmount: 0
+    // Returns the quad target.
+    // UI: snapshot game overlay.
     function quadTarget() { return 0 }
+    // Returns whether lounge perch.
+    // UI: character placement on the desktop overlay.
     function isLoungePerch() {
         return perch === "taskbar-sit" || perch === "corner-left"
             || perch === "corner-right"
     }
+    // Sits the target.
+    // UI: snapshot game overlay.
     function sitTarget() {
         return (anim === "sit" || (seq === "sit-clock" && seqPhase !== "walk")
             || ((seq === "sit-taskbar" || seq === "corner-lounge")
@@ -167,7 +184,7 @@ Window {
     property int customLoopsLeft: 0
     property int customFiredUpTo: -1
     property var particles: []
-    // Local rain (Erin 2026-12-25: "only have it rain over him my
+    // Local rain (product direction (2026-12-25): "only have it rain over him my
     // integrated gpu cant handle that many particles"): confetti/
     // snow/leaves/stars fall ONLY in the small box over the buddy
     // (the same rect as his input mask, ~294x245 at size 150), on a
@@ -178,11 +195,15 @@ Window {
     property var rainParticles: []
     property string weatherMode: ""   // confetti|snow|leaves|stars
     property double weatherUntil: 0   // animT-based end (seconds, wall via Date)
+    // Starts the weather.
+    // UI: local weather overlay around the character.
     function startWeather(mode, seconds) {
         weatherMode = mode
         weatherUntil = Date.now() / 1000 + (seconds || 8)
         spawnLocalRain(mode, 26)
     }
+    // Spawns the local rain.
+    // UI: local weather overlay around the character.
     function spawnLocalRain(mode, count) {
         var glyphs = {confetti:"▬", snow:"❄", leaves:"🍂", stars:"★",
                       hearts:"♥", sparkles:"✦"}
@@ -203,6 +224,8 @@ Window {
                       : 11 + Math.random() * 12,
                 glyph: glyphs[mode] || "✦", ci: Math.floor(Math.random() * 6)})
     }
+    // Draws local effects.
+    // UI: character overlay canvas.
     function drawLocalFx(ctx) {
         // fxCanvas is buddy-sized; particle coords stay in screen
         // space, so shift by the canvas origin (cheap local clear)
@@ -247,7 +270,7 @@ Window {
     property bool canvasLive: true
     property string emoteText: ""
     property double emoteT: 99
-    // Icon-aware sequences (Erin): trash-basketball / read-paper.
+    // Icon-aware sequences (product direction): trash-basketball / read-paper.
     // seq: "" | name; phases walk->notice/dribble/shoot/score or
     // walk->pull/unfold/read/fold. Props painted on sceneCanvas.
     property string seq: ""
@@ -259,8 +282,8 @@ Window {
     property bool seqSaidShoot: false
     property bool seqSaidScore: false
     property bool sequencesEnabled: cfg.sequencesEnabled !== false
-    // Autonomous life (Erin: more rounds, infinitely entertaining) +
-    // jokes. Adult humor is OFF by default; Erin opts in in Settings.
+    // Autonomous life (product direction: more rounds, infinitely entertaining) +
+    // jokes. Adult humor is OFF by default; the product owner opts in in Settings.
     property bool autonomous: cfg.autonomous !== false
     property bool jokesEnabled: cfg.jokesEnabled !== false
     property bool factsEnabled: cfg.factsEnabled !== false
@@ -301,17 +324,17 @@ Window {
     property string queueName: ""
     property int stepsDone: 0
     property int singVerse: -1
-    // Mic key combo (Erin): right-click -> Settings, capture any combo.
+    // Mic key combo (product direction): right-click -> Settings, capture any combo.
     property string micShortcut: cfg.micShortcut || "Ctrl+Alt+M"
     property string micMode: cfg.micMode || "toggle"   // hold | toggle
     property int micSeconds: cfg.micSeconds || 5
     property bool listening: false
     property bool capturingShortcut: false
     property string shortcutStatus: "Mic shortcut: registering…"
-    // Destruction playground (Erin): fake damage painted ONLY on this
+    // Destruction playground (product direction): fake damage painted ONLY on this
     // transparent overlay — never real windows, icons or files.
     property bool destruction: false
-    // Desktop Carnage (Erin): he occasionally asks to play; on yes we
+    // Desktop Carnage (product direction): he occasionally asks to play; on yes we
     // snapshot the real desktop (permission-safe, local only), freeze
     // it under the overlay, and she wrecks the PICTURE with tools.
     // Damage = paint over the snapshot; repair/exit deletes it.
@@ -331,9 +354,9 @@ Window {
     property double carnageRoundEndsAt: 0
     property bool carnageRoundOver: false
     property int carnageSecondsLeft: 0
-    // Three snapshot games he plays WITH Erin (Erin): Desktop Carnage,
+    // Three snapshot games he plays WITH the product owner (product direction): Desktop Carnage,
     // Desktop Darts, Desktop Archery. Target/board is painted over the
-    // frozen snapshot; every dart/arrow he or Erin throws sticks in and
+    // frozen snapshot; every dart/arrow he or the product owner throws sticks in and
     // cracks/holes the picture — he damages the screen, paint only.
     property string gameKind: ""        // "" | carnage | darts | archery
     property string gameInviteKind: "carnage"
@@ -346,7 +369,7 @@ Window {
     property int gameScoreBuddy: 0
     property int dartsBest: cfg.dartsBest || 0
     property int archeryBest: cfg.archeryBest || 0
-    // Desktop toys (Joel via Dr, Erin picked both 2026-12-26):
+    // Desktop toys (the project owner via Dr, the product owner picked both 2026-12-26):
     // Icon Jenga first, then Desktop Jigsaw. Both play on the frozen
     // snapshot picture only; the real desktop is never touched.
     property int jengaBest: cfg.jengaBest || 0
@@ -362,7 +385,7 @@ Window {
     property int jigsawCols: 4; property int jigsawRows: 3
     property double jigsawX: 0; property double jigsawY: 0
     property double jigsawW: 0; property double jigsawH: 0
-    // Fidget toys (Erin 2026-12-29): seven tactile/kinetic desk toys,
+    // Fidget toys (product direction (2026-12-29)): seven tactile/kinetic desk toys,
     // local panel only -- never bridged, no snapshot, no network.
     property string fidgetKind: "" // tiles|squeeze|loop|spinner|clacker|sand|handspinner
     property double fidgetT: 0
@@ -455,31 +478,43 @@ Window {
                       coat:"#ffc21c", accent:"#cfd8dc", accent2:"#ff9eb5",
                       hair:"#37474f", shoe:"#263238", kind:"desk-trio"}
     })
+    // Returns the active colour palette.
     function pal() { return palettes["desk-trio"] }
+    // Handles the companion change or event.
+    // UI: character overlay canvas.
     function onBuddy(px, py) { // his visual body, quadruped length incl.
         return px >= buddy.x - buddySize * 0.72 && px <= buddy.x + buddySize * 1.72
             && py >= buddy.y - buddySize * 0.55 && py <= buddy.y + buddySize * 1.08
     }
+    // Returns the taskbar sit y coordinate.
+    // UI: character placement on the desktop overlay.
     function taskbarSitY() { // butt on top of bottom taskbar, legs dangle over it
         return height - dockHeight - buddySize + 34
     }
+    // Returns the ground y coordinate.
+    // UI: character placement on the desktop overlay.
     function groundY() {
         if (perch === "floor") return height - buddySize - 6
         if (perch === "dock-top") return height - dockHeight - buddySize + 14
         if (isLoungePerch()) return taskbarSitY()
         return buddy.y
     }
+    // Returns the perch spot x coordinate.
+    // UI: character placement on the desktop overlay.
     function perchSpotX() { // idle lounge spots (either edge / taskbar)
         if (perch === "corner-left") return 8
         if (perch === "corner-right") return width - buddySize - 8
         if (perch === "taskbar-sit") return width * 0.62 - buddySize / 2
         return buddy.x
     }
+    // Says the requested item.
+    // UI: speech bubble.
     function say(text, animation) {
         bubbleText = text; bubbleTimer.restart()
         if (animation) play(animation)
         else if (anim === "idle" || anim === "walk") play("talk")
     }
+    // Plays the requested item.
     function play(name) {
         var weather = {"confetti-rain":"confetti", "snow":"snow",
                        "leaves":"leaves", "star-rain":"stars"}
@@ -492,8 +527,10 @@ Window {
     readonly property var anticNames: ["trash-basketball","read-paper","knock-window",
         "climb-icon","sit-clock","chase-cursor","push-notification","wipe-screen",
         "peek-window","ride-scrollbar","dock-door","dig-hole","chase-butterfly","catch-fish","picnic","campfire","stargaze","snowball-fight","skateboard","pogo-stick","hula-hoop","jump-rope","lift-weights","yoga","meditate","paint-screen","play-guitar","drum-solo","dj-scratch","magic-trick","juggle","tightrope","trampoline","rocket-ride","treasure-hunt","plant-flower","water-plants","rake-leaves","fix-dock","polish-icons","honey-pot","bee-chase","squirrel-chase","bird-watch","selfie","karaoke","tell-joke","roll-in-grass","sniff-flowers","nap-under-tree","scratch-back","watch-tv","itch-back","sing-bear-necessities","sit-taskbar","corner-lounge","walk-perimeter","chase-laser-dot","roll-in-snow","dig-snow-den","sniff-pizza","chase-tail","shake-water-off","splash-puddle","stalk-desktop-mouse","pounce-leaf","zoomies","bury-bone","track-footprints","bake-cookies","build-snowman","fly-kite","ride-bicycle","surf-wave","bowl-strike","golf-putt","shadow-box","breakdance","moonwalk-dance","do-laundry","vacuum-dock","code-review","debug-code","chess-move","read-comic","play-piano","play-violin","conduct-orchestra","photo-booth","wrap-present","build-rocket","tell-fact","fortune-cookie","christmas","git-push","git-pull","git-merge","git-branch","paper-roll","paper-airplane","origami-dove","origami-mantis","origami-showcase"]
+    // Returns whether the given name is a known antic.
+    // UI: character overlay canvas.
     function isAntic(name) { return anticNames.indexOf(name) >= 0 }
-    // 40 more antics (Erin: lots of rounds, random entertaining).
+    // 40 more antics (product direction: lots of rounds, random entertaining).
     // Generic table: glyph prop + line + pose style + particles;
     // he walks there on all fours, stands only for human styles.
     readonly property var anticInfo: ({
@@ -590,12 +627,16 @@ Window {
         "origami-mantis":{glyph:"🦗",line:"Paper: folding… a mantis! Very still. Very sneaky.",seconds:9,quad:false,style:"paper",particles:"leaves"},
         "origami-showcase":{glyph:"🎎",line:"Paper: origami showcase — dove, mantis, crane, frog, boat, jet!",seconds:19,quad:false,style:"paper",particles:"confetti"}
     })
+    // Returns the antic duration.
+    // UI: character overlay canvas.
     function anticDuration(name) {
         if (anticInfo[name]) return anticInfo[name].seconds
         return {"knock-window":4.2,"climb-icon":5.5,"sit-clock":6,"chase-cursor":5,
                 "push-notification":4.5,"wipe-screen":5,"peek-window":4.5,
                 "ride-scrollbar":6,"dock-door":5.5}[name] || 4
     }
+    // Returns the antic line.
+    // UI: speech bubble.
     function anticLine(name) {
         return {"knock-window":"Knock knock! Anyone home? 🚪",
                 "climb-icon":"Up we go… don't look down!",
@@ -609,9 +650,10 @@ Window {
                || (anticInfo[name] ? anticInfo[name].line : "")
     }
     // ---- Jokes: bear/tech clean by default; dirty ass jokes only
-    // when Erin turns Adult humor ON in Settings (off by default).
+    // when the product owner turns Adult humor ON in Settings (off by default).
     readonly property var cleanJokes: [["Why did the bear bring a ladder to the bar?", "He heard the drinks were on the house."], ["What do you call a bear with no teeth?", "A gummy bear."], ["Why did the computer go to the doctor?", "It had a virus and too many cookies."], ["What is a bear's favorite programming language?", "Paw-thon."], ["Why don't bears use smartphones in the woods?", "No signal, and the trees keep leaf-ing them on read."], ["What did the grizzly say to the picnic basket?", "You complete my lunch."], ["Why did the developer go broke?", "He used up all his cache."], ["What do bears call a fast computer?", "A grizzly-fast processor."], ["Why did the bear sit on the keyboard?", "He wanted to keep an eye on the mouse."], ["How does a bear start a letter?", "Honey, I'm home."], ["Why was the JavaScript developer sad?", "He didn't Node how to Express himself."], ["What is a polar bear's favorite snack?", "Ice cream, obviously. Extra chill."], ["Why did the bear cross the road?", "The chicken was on vacation and someone had to commit."], ["What do you call a bear in the rain?", "A drizzly bear."], ["Why don't skeletons fight each other?", "They don't have the guts."], ["What did one wall say to the other wall?", "I'll meet you at the corner."], ["Why did the scarecrow win an award?", "He was outstanding in his field."], ["What does a bear do when it rains?", "It gets wet. Bears are honest like that."], ["Why did the function break up with the loop?", "Too many cycles, no closure."], ["What is a bear's favorite type of music?", "Anything with a good bear-itone."], ["Why did the tomato blush?", "It saw the salad dressing."], ["What do you call cheese that isn't yours?", "Nacho cheese."], ["Why did the programmer quit his job?", "He didn't get arrays."], ["What did the ocean say to the beach?", "Nothing, it just waved."], ["Why do bears hibernate all winter?", "Because the Wi-Fi in the den is terrible."], ["What is a computer's favorite snack?", "Microchips."], ["Why did the bear wear a bowtie to dinner?", "He wanted to look bear-y formal."], ["How many programmers does it take to change a light bulb?", "None. That's a hardware problem."], ["What do you call a sleeping bull?", "A bulldozer."], ["Why did the cookie go to the doctor?", "It was feeling crumby."], ["What does a bear call his dad?", "Paw."], ["Why was the math book sad?", "Too many problems."], ["What did the bear say when he finished his honey?", "That was un-bear-lievably good."], ["Why don't programmers like nature?", "Too many bugs."], ["What do you call a bear who loves tech support?", "A help-desk grizzly. He fixes it by sitting on it."], ["Why did the bear bring a flashlight to bed?", "He wanted to read his honey-do list."], ["Why did the bear bring string to the picnic?", "To tie up loose ends."], ["What do bears wear to bed?", "Paw-jamas."], ["Why did the bear fail art class?", "He kept drawing outside the den."], ["What is a bear's favorite sandwich?", "Peanut butter and jellyfish."], ["Why did the grizzly go to school?", "To improve his bear-abulary."], ["What do you call a bear who sells socks?", "A grizzly merchant."], ["Why did the computer sneeze?", "It had too many open windows."], ["What did the keyboard say to the monitor?", "You look screen-tastic today."], ["Why do programmers prefer dark mode?", "Light attracts bugs."], ["What did the router say to the laptop?", "I feel a strong connection."], ["Why did the smartphone go to therapy?", "Too many notifications, not enough boundaries."], ["What do you call a fish with no eyes?", "A fsh."], ["Why did the cookie apply for a job?", "It wanted a batter future."], ["What did the left eye say to the right eye?", "Between us, something smells."], ["Why don't eggs tell jokes?", "They'd crack each other up."], ["What do you call a can opener that doesn't work?", "A can't opener."], ["Why did the bicycle fall over?", "It was two-tired."], ["What did the janitor say when he jumped out of the closet?", "Supplies!"], ["Why did the math teacher break up with the calculator?", "Too many problems, not enough spark."], ["What do you call a bear in a suit of armor?", "Sir Bearington."], ["Why did the bear bring a map to the forest?", "He didn't want to wing it."], ["What is a polar bear's favorite school subject?", "Ice-ology."], ["Why did the teddy bear say no to dessert?", "He was stuffed."], ["What do bears call a group of tourists?", "A buffet with cameras."], ["Why did the developer install a doorbell?", "For better entry points."], ["What did the cloud say to the server?", "I'm feeling a little overloaded."], ["Why did the password go to the gym?", "To become stronger."], ["What do you call a bug that writes poetry?", "A verse-atile insect."], ["Why did the bear sit by the fire?", "He wanted to be a little more bearable."], ["What did the honey say to the bee?", "Thanks for sticking around."], ["Why don't bears play hide and seek in the snow?", "They always leave a bear trail."], ["What do you call a bear with a compass?", "A bear-ing expert."], ["Why did the laptop bring sunglasses?", "Its future was too bright."], ["What did the USB stick say to the computer?", "I'm just trying to connect."], ["Why did the bear become a gardener?", "He had a green paw."], ["What do you call a bear who loves astronomy?", "Ursa Major fan."]]
     readonly property var adultJokes: [["Why did the bear blush at the picnic?", "He saw the honey pot with its lid off."], ["What did the grizzly say to his date?", "You're un-bear-ably sexy. Now where's dinner?"], ["Why don't bears wear underwear?", "Because going commando is a bear necessity."], ["What is a bear's idea of foreplay?", "Sniffing around and growling sweet nothings."], ["Why did the programmer's girlfriend leave him?", "He kept talking about his hard drive but never delivered."], ["What do you call a bear who talks dirty?", "A grizzly with a filthy mouth and clean paws."], ["Why did the bear get kicked out of the sauna?", "Too much bare bear."], ["How do bears flirt?", "They show off their bear bottoms and hope for the best."], ["Why did the laptop get turned on?", "Someone finally pressed all the right keys."], ["What did the honey jar say to the bear?", "Stop licking me like that in public."], ["Why is a bear like a bad boyfriend?", "He hibernates for months, then shows up hungry and horny."], ["What do you call a sexy bear in a bowtie?", "Dr. Useful on a Friday night."], ["Why did the bear bring whipped cream to bed?", "Dessert is a bear necessity too."], ["How does a bear ask for consent?", "Growl once for yes, twice for 'feed me first.'"], ["Why don't programmers last long?", "They finish, roll over, and go into sleep mode."], ["What did the mama bear say about the porridge?", "Too hot, too cold. Goldilocks had better taste in beds."], ["Why did the bear stare at the moon?", "He was mooning back. Bare ass and all."], ["What is a bear's favorite position?", "On all fours, obviously. He invented it."], ["Why did the keyboard get jealous?", "The mouse got all the touching."], ["What do bears call a one-night stand?", "A den-and-dash."], ["Why did the grizzly wear cologne?", "To smell less like a dirty ass bear and more like a date."], ["How do you know a bear is into you?", "He shares his honey and doesn't eat you. Romance."], ["Why did the developer name his dog Null?", "So when he calls him, nothing happens. Like his love life."], ["What did the bear say after a long winter?", "I'm up, I'm hungry, and somebody better be impressed."], ["Why don't bears do missionary?", "They prefer it bear-back."], ["What is a bear's pickup line?", "Nice den. Want to hibernate together?"], ["Why did the computer moan?", "Too many ports, not enough privacy."], ["What do you call a bear with a dirty mind?", "A grizzly little pervert. My kind of bear."], ["Why did the bear lick his lips at the campsite?", "The campers brought marshmallows and poor decisions."], ["How does a bear end a date?", "With a growl, a cuddle, and stealing your snacks."], ["Why did the bear bring candles to the den?", "Mood lighting. Romance is a bear necessity."], ["What did the grizzly whisper to the honey jar?", "You make me sticky in the best way."], ["Why don't bears use dating apps?", "Too many catfish, not enough salmon."], ["What is a bear's favorite pickup line?", "Is that honey, or are you just sweet?"], ["Why did the programmer blush at the keyboard?", "Someone typed all the right keys."], ["What do you call a bear in silk pajamas?", "Dangerously cuddly."], ["Why did the bear wink at the moon?", "He was feeling bare and bold."], ["What did the laptop say after midnight?", "Close my lid gently."], ["Why do bears make great lovers?", "They cuddle first and ask about snacks second."], ["What did the bowtie say to the bear?", "You clean up dirty."], ["Why did the grizzly bring strawberries to bed?", "Dessert first, hibernation later."], ["What do bears call pillow talk?", "Growls with subtitles."], ["Why did the developer keep a spare charger by the bed?", "For when things get intense."], ["What did the honey pot say to the spoon?", "Stop teasing and dive in."], ["Why is a bear's hug so dangerous?", "It starts wholesome and ends with snack theft."], ["What do you call a bear who flirts with campers?", "A smooth operator with claws."], ["Why did the bear put on cologne?", "Eau de sexy forest."], ["What did the keyboard say to the mouse?", "You always know where to click."], ["Why don't bears kiss and tell?", "The den has a strict privacy policy."], ["What is a grizzly's idea of a hot date?", "Warm den, cold drinks, no interruptions."], ["Why did the bear stare at the picnic blanket?", "He had plans for that blanket."], ["What did the server say to the client?", "You had me at request."], ["Why do bears love whipped cream?", "It makes everything feel like a celebration."], ["What did the bear say with a wink?", "I'm not just a pretty muzzle."]]
+    // Returns the shuffled bag.
     function shuffledBag(items) {
         var bag = items.slice()
         for (var i = bag.length - 1; i > 0; i--) {
@@ -643,6 +685,8 @@ Window {
         else if (bagName === "factCategoryBag") factCategoryBag = bag
         return item
     }
+    // Tells the joke.
+    // UI: speech bubble.
     function tellJoke(adult, speakIt) {
         if (adult && !adultHumor) return 0 // gated: Settings opt-in only
         var joke = adult ? nextFromBag("adultJokeBag", adultJokes)
@@ -656,6 +700,8 @@ Window {
         return 6.5
     }
     readonly property var randomFacts: {"bear": ["Bears can run up to about 35 miles per hour in short bursts.", "A grizzly bear's shoulder hump is mostly muscle for digging.", "Polar bears have black skin under their translucent-looking fur.", "Black bears can climb trees surprisingly well.", "Brown bears have an excellent sense of smell, far keener than a bloodhound's.", "Bears can stand upright to get a better view or smell.", "A bear's claws help it dig, climb, and tear into food sources.", "Giant pandas are bears, even though bamboo dominates their diet.", "Sun bears are the smallest bear species.", "Bears can lower their heart rate dramatically during winter sleep.", "Polar bear fur helps scatter light, which is why it can look white or yellowish.", "A group of bears is sometimes called a sleuth.", "Bears are plantigrade, meaning they walk with much of the foot on the ground.", "Cubs are born tiny compared with their mother.", "Bears can remember productive food places from year to year."], "tech": ["The first computer bug story famously involved a real moth found in a relay.", "QWERTY keyboards were arranged partly to reduce typewriter jams.", "The World Wide Web was invented by Tim Berners-Lee at CERN.", "A byte is usually eight bits.", "Linux began as Linus Torvalds' hobby operating-system kernel in 1991.", "The first video game console was the Magnavox Odyssey.", "Email existed before the World Wide Web became popular.", "USB stands for Universal Serial Bus.", "Wi-Fi is a brand name, not short for wireless fidelity.", "The first domain name registered was Symbolics.com.", "Git was created by Linus Torvalds for Linux kernel development.", "An SSD has no spinning platters, unlike a traditional hard drive.", "ASCII originally used seven bits per character.", "The @ symbol was used in email addresses by Ray Tomlinson.", "Open-source software can be studied and modified under its licence terms."], "space": ["Neutron stars are so dense that a teaspoon of one would weigh billions of tons.", "Venus spins backwards compared with most planets.", "Jupiter's Great Red Spot is a giant storm larger than Earth.", "The Moon is slowly drifting away from Earth.", "Saturn would float in a big enough bathtub because its average density is low.", "Light from the Sun takes about eight minutes to reach Earth.", "Olympus Mons on Mars is one of the tallest volcanoes known.", "There are more stars in the universe than grains of sand on Earth's beaches, by many estimates.", "The International Space Station orbits Earth roughly every 90 minutes.", "A day on Venus lasts longer than its year.", "Mercury has water ice in permanently shadowed polar craters.", "The Milky Way is a barred spiral galaxy.", "Black holes can distort time near their event horizons.", "Europa, a moon of Jupiter, likely hides a salty ocean under ice.", "The footprints left on the Moon could remain for a very long time because there is little weather there."], "nature": ["Octopuses have three hearts.", "Sea otters hold hands while sleeping so they do not drift apart.", "Honey never spoils when stored properly; archaeologists have found edible ancient honey.", "Bananas are berries botanically, while strawberries are not.", "Trees can communicate through fungal networks in the soil.", "A group of flamingos is called a flamboyance.", "Sharks existed before trees.", "Some turtles can breathe through their rear ends.", "Sunflowers can help remove toxins from soil.", "Cows have best friends and can get stressed when separated.", "Sea stars have no brain or blood.", "The fingerprints of a koala are remarkably similar to human fingerprints.", "Axolotls can regenerate parts of their heart and brain.", "Peanuts are legumes, not true nuts.", "Rain has a smell called petrichor, caused partly by plant oils and soil bacteria."]}
+    // Tells the fact.
+    // UI: speech bubble.
     function tellFact(category, speakIt) {
         var cats = Object.keys(randomFacts)
         var cat = cats.indexOf(category) >= 0 ? category
@@ -669,11 +715,14 @@ Window {
         return 7
     }
     // ---- AI control: where he walks + what he does (connector API)
+    // UI: companion API state shown in the right-click panel.
     function reportEvent(kind, detail) {
         try { Buddy.reportEvent(JSON.stringify(
             {type: kind, detail: detail || "", anim: anim, seq: seq,
              x: Math.round(buddy.x), y: Math.round(buddy.y)})) } catch (e) {}
     }
+    // Reports the state.
+    // UI: companion API state shown in the right-click panel.
     function reportState() {
         try { Buddy.reportState(JSON.stringify({
             character: character, perch: perch, anim: anim, seq: seq,
@@ -702,8 +751,14 @@ Window {
                     pending: scriptQueue.length, stepsDone: stepsDone}
         })) } catch (e) {}
     }
+    // Clamps the x coordinate.
+    // UI: character placement on the desktop overlay.
     function clampX(x) { return Math.max(8, Math.min(width - buddySize - 8, x)) }
+    // Clamps the y coordinate.
+    // UI: character placement on the desktop overlay.
     function clampY(y) { return Math.max(8, Math.min(height - buddySize - 8, y)) }
+    // Resolves the target.
+    // UI: snapshot game overlay.
     function resolveTarget(step) {
         var t = step.target || ""
         var icons = {}
@@ -729,6 +784,8 @@ Window {
                 y: step.y !== undefined ? step.y : groundY(),
                 label: t || "point"}
     }
+    // Starts the move.
+    // UI: character placement on the desktop overlay.
     function startMove(step) {
         if (dragging) return false
         var dest = resolveTarget(step)
@@ -746,12 +803,16 @@ Window {
         reportEvent("move-start", dest.label)
         return true
     }
+    // Stops the control.
+    // UI: character placement on the desktop overlay.
     function stopControl(clearQueue) {
         moveTarget = null; followUntil = 0; followTarget = ""
         if (clearQueue) { scriptQueue = []; currentStep = null; queueName = "" }
         if (seq) { seq = ""; seqPhase = ""; sceneCanvas.requestPaint() }
         play("idle"); reportEvent("stop", clearQueue ? "queue cleared" : "")
     }
+    // Returns the animation seconds.
+    // UI: character overlay canvas.
     function animSeconds(name) {
         return {"wave":2.2,"dance":5,"celebrate":4,"sleep":8,"talk":3,
                 "think":3.5,"type":4,"jump":1.6,"spin":2.4,"bow":2,
@@ -760,6 +821,8 @@ Window {
                 "stretch":3,"stumble":1.8,"hide":3,"point":2.2,
                 "listen":3,"idle":2,"walk":3,"run":3}[name] || 3
     }
+    // Enqueues the script.
+    // UI: character overlay canvas.
     function enqueueScript(steps, replace, name) {
         if (replace) { scriptQueue = []; currentStep = null
                        moveTarget = null; followUntil = 0; seq = ""; seqPhase = "" }
@@ -770,6 +833,8 @@ Window {
         if (!currentStep) runNextStep()
         reportState()
     }
+    // Runs the next step.
+    // UI: character overlay canvas.
     function runNextStep() {
         currentStep = scriptQueue.length ? scriptQueue.shift() : null
         stepT = 0; stepSeconds = 0
@@ -825,10 +890,13 @@ Window {
         } else stepSeconds = 0.2
         reportState()
     }
+    // Finishes the step.
     function finishStep() {
         if (currentStep) reportEvent("step-done", currentStep.type)
         stepsDone++; currentStep = null; runNextStep()
     }
+    // Updates the control.
+    // UI: character placement on the desktop overlay.
     function updateControl(dt) {
         var now = Date.now() / 1000
         if (pendingPunchline && now >= pendingPunchline.at) {
@@ -875,9 +943,13 @@ Window {
             if (done) finishStep()
         }
     }
+    // Handles seq say.
+    // UI: speech bubble.
     function seqSay(text) {
         bubbleText = text; bubbleTimer.restart(); Buddy.speak(text)
     }
+    // Starts the sequence.
+    // UI: character overlay canvas.
     function startSequence(name) {
         if (dragging) return // never steal an active drag
         var icons = {}
@@ -951,9 +1023,13 @@ Window {
         facing = seqIcon.x >= buddy.x + buddySize/2 ? 1 : -1
         sceneCanvas.requestPaint()
     }
+    // Ends the sequence.
+    // UI: character overlay canvas.
     function endSequence(next) {
         seq = ""; seqPhase = ""; sceneCanvas.requestPaint(); play(next || "idle")
     }
+    // Updates the sequence.
+    // UI: character overlay canvas.
     function updateSequence(dt) {
         if (!seq) return
         seqT += dt
@@ -1108,12 +1184,15 @@ Window {
             else if (seqPhase === "fold" && seqT > 1.0) endSequence("wave")
         }
     }
+    // Plays the custom.
+    // UI: character overlay canvas.
     function playCustom(def) {
         customAnim = def; anim = "custom:" + def.name; animT = 0
         customFiredUpTo = -1
         customLoopsLeft = def.loop === true ? -1 : (typeof def.loop === "number" ? def.loop - 1 : 0)
         canvas.requestPaint()
     }
+    // Returns the eased value for the given animation progress.
     function easeVal(name, x) {
         x = Math.max(0, Math.min(1, x))
         if (name === "linear") return x
@@ -1132,6 +1211,7 @@ Window {
         return x*x*(3-2*x) // easeInOut
     }
     // Interpolated pose at animT, defaults filled (mirrors tools/animdsl.py)
+    // UI: character overlay canvas.
     function sampleCustom() {
         var pose = {body:{x:0,y:0,z:0,rotate:0,rotateX:0,rotateY:0,rotateZ:0,
                           scaleX:1,scaleY:1,scaleZ:1,squash:1},
@@ -1181,6 +1261,7 @@ Window {
         if (es) pose.eyes.shape = es
         return pose
     }
+    // Spawns particles.
     function spawnParticles(type, count) {
         var glyphs = {stars:"★",hearts:"♥",notes:"♪",confetti:"▬",sparkles:"✦",
                       zzz:"z",bubbles:"○",leaves:"🍂",snow:"❄"}
@@ -1190,6 +1271,8 @@ Window {
                 life:0, max:1.4+Math.random()*1.2, glyph:glyphs[type] || "✦",
                 size:11+Math.random()*13, rot:(Math.random()-0.5)*2})
     }
+    // Fires the keyframe.
+    // UI: talk controls and speech bubble.
     function fireKeyframe(kf) {
         if (kf.facing) facing = kf.facing
         if (kf.emote) { emoteText = kf.emote; emoteT = 0 }
@@ -1199,6 +1282,8 @@ Window {
             if (kf.speak !== false) Buddy.speak(kf.say)
         }
     }
+    // Saves the configuration.
+    // UI: settings section of the right-click panel.
     function saveCfg() {
         cfg.character = character; cfg.perch = perch; cfg.dockHeight = dockHeight
         cfg.trioAll = trioAll; cfg.soloCharacter = soloCharacter
@@ -1219,6 +1304,8 @@ Window {
         // was a synchronous settings.json write on the GUI thread.
         saveTimer.restart()
     }
+    // Handles flush save configuration.
+    // UI: settings section of the right-click panel.
     function flushSaveCfg() {
         if (saveTimer.running) { saveTimer.stop()
             Buddy.saveSettings(JSON.stringify(cfg)) }
@@ -1226,28 +1313,37 @@ Window {
     Timer { id: saveTimer; interval: 350; repeat: false
             onTriggered: Buddy.saveSettings(JSON.stringify(root.cfg)) }
 
+    // Opens settings.
+    // UI: settings section of the right-click panel.
     function openSettings() {
         menuPanel.visible = false
         panel.visible = true; updateMask()
         captureItem.forceActiveFocus()
     }
-    // Right-click panel (Erin 2026-12-27): the old right-click menu
+    // Right-click panel (product direction (2026-12-27)): the old right-click menu
     // was one huge scrolling list. Now it is a plain tabbed,
     // categorized panel like Settings -- Quick / Antics / Paper /
     // Play / Tools, one pane at a time, Talk/Settings/Quit pinned
     // at the bottom, and every pane fits without scrolling.
+    // UI: right-click control panel.
     function openMenu() {
         panel.visible = false
         menuPanel.visible = true; updateMask()
         menuPanel.forceActiveFocus()
     }
+    // Closes the menu.
+    // UI: right-click control panel.
     function closeMenu() {
         menuPanel.visible = false; updateMask()
     }
+    // Returns the talk toggle.
+    // UI: talk controls and speech bubble.
     function talkToggle() {
         if (cfg.micEnabled === false) { say("Mic is off — right-click me, Settings, tick Mic.", "wave"); return }
         Buddy.toggleListening()
     }
+    // Returns the key name.
+    // UI: talk controls and speech bubble.
     function keyName(event) {
         var k = event.key
         if (k >= Qt.Key_A && k <= Qt.Key_Z) return String.fromCharCode(k)
@@ -1269,6 +1365,8 @@ Window {
         names[Qt.Key_BracketRight] = "]"; names[Qt.Key_QuoteLeft] = "`"
         return names[k] || ""
     }
+    // Captures the key.
+    // UI: talk controls and speech bubble.
     function captureKey(event) {
         if (event.key === Qt.Key_Escape) { capturingShortcut = false; return }
         // Ignore bare modifiers: wait for the real key.
@@ -1290,6 +1388,7 @@ Window {
     }
 
     // ---- Destruction playground: overlay paint only, always repairable ----
+    // UI: destruction playground overlay.
     function normalizeWeapon(text) {
         var s = " " + String(text || "").toLowerCase().replace(/[-_]/g, " ") + " "
         var aliases = [["magic cleaning wand","magic-wand"],
@@ -1317,6 +1416,8 @@ Window {
                 || s.indexOf(" " + aliases[i][0] + "!") >= 0) return aliases[i][1]
         return ""
     }
+    // Returns the companion line.
+    // UI: speech bubble.
     function buddyLine(text, animation) {
         var now = Date.now()
         if (now - lastBuddyLineAt < 1600) { if (animation) play(animation); return }
@@ -1324,6 +1425,8 @@ Window {
         Buddy.speak(text); if (animation) play(animation)
     }
 
+    // Returns the fidget name.
+    // UI: fidget toy panel.
     function fidgetName(kind) {
         return kind === "tiles" ? "Magnetic pentagonal tiles"
              : kind === "squeeze" ? "Slow-rebound squeeze ball"
@@ -1333,6 +1436,8 @@ Window {
              : kind === "handspinner" ? "Fidget spinner"
              : "Magnetic sand timer"
     }
+    // Opens the fidget.
+    // UI: fidget toy panel.
     function openFidget(kind) {
         fidgetKind = kind; fidgetT = 0; fidgetHeld = false
         if (kind === "clacker") { fidgetClackAngle = 0.85; fidgetClackVel = 0; fidgetClacks = 0 }
@@ -1342,9 +1447,13 @@ Window {
         fidgetPanel.visible = true; fidgetCanvas.requestPaint(); updateMask()
         buddyLine(fidgetName(kind) + " — drag, press or flick it. Esc closes. 📎", "point")
     }
+    // Closes the fidget.
+    // UI: fidget toy panel.
     function closeFidget() {
         fidgetPanel.visible = false; fidgetKind = ""; fidgetHeld = false; updateMask()
     }
+    // Handles fidget primary.
+    // UI: fidget toy panel.
     function fidgetPrimary() { // main button under the toy
         if (fidgetKind === "tiles") fidgetSphere = !fidgetSphere
         else if (fidgetKind === "loop") fidgetLoopOpen = fidgetLoopOpen > 0.5 ? 0.18 : 0.9
@@ -1354,6 +1463,8 @@ Window {
         else if (fidgetKind === "squeeze") fidgetSquash = 1
         fidgetCanvas.requestPaint()
     }
+    // Returns the fidget primary label.
+    // UI: fidget toy panel.
     function fidgetPrimaryLabel() {
         return fidgetKind === "tiles" ? (fidgetSphere ? "Stack them" : "Snap into sphere")
              : fidgetKind === "loop" ? (fidgetLoopOpen > 0.5 ? "Collapse loop" : "Open loop")
@@ -1363,6 +1474,8 @@ Window {
              : fidgetKind === "sand" ? "Flip timer"
              : "Squeeze"
     }
+    // Returns the fidget tick.
+    // UI: fidget toy panel.
     function fidgetTick() {
         if (!fidgetPanel.visible) return
         fidgetT += 0.033
@@ -1380,6 +1493,8 @@ Window {
             fidgetSand = Math.max(0, fidgetSand - 0.0016) // ~20s visual timer
         fidgetCanvas.requestPaint()
     }
+    // Draws the pentagon.
+    // UI: character overlay canvas.
     function drawPentagon(ctx, cx, cy, r, rot, fill) {
         ctx.beginPath()
         for (var i = 0; i < 5; i++) {
@@ -1390,6 +1505,8 @@ Window {
         ctx.closePath(); ctx.fillStyle = fill; ctx.fill()
         ctx.strokeStyle = "#1c1c1e"; ctx.lineWidth = 2; ctx.stroke()
     }
+    // Draws the fidget.
+    // UI: fidget toy panel.
     function drawFidget(ctx) {
         var w = fidgetCanvas.width, h = fidgetCanvas.height
         ctx.clearRect(0, 0, w, h)
@@ -1491,6 +1608,8 @@ Window {
                          cx, h - 14)
         }
     }
+    // Returns the game name.
+    // UI: snapshot game overlay.
     function gameName(kind) {
         return kind === "darts" ? "Desktop Darts 🎯"
              : kind === "archery" ? "Desktop Archery 🏹"
@@ -1498,7 +1617,11 @@ Window {
              : kind === "jigsaw" ? "Desktop Jigsaw 🧩"
              : "Desktop Carnage 🎮"
     }
+    // Returns whether toy game.
+    // UI: fidget toy panel.
     function isToyGame() { return gameKind === "jenga" || gameKind === "jigsaw" }
+    // Invites the game.
+    // UI: snapshot game overlay.
     function inviteGame(force, kind) {
         if (destruction || carnageInviteVisible) return false
         if (!force && !carnageInvites) return false
@@ -1520,7 +1643,11 @@ Window {
                : "you wreck the picture with guns, saws, hammers, an axe. Repair undoes everything!"), "point")
         updateMask(); reportEvent("game-invite", gameInviteKind); return true
     }
+    // Invites the carnage.
+    // UI: snapshot game overlay.
     function inviteCarnage(force) { return inviteGame(force, "carnage") }
+    // Declines the carnage.
+    // UI: speech bubble.
     function declineCarnage(never) {
         carnageInviteVisible = false
         if (never) { carnageInvites = false; saveCfg() }
@@ -1530,6 +1657,8 @@ Window {
                         : "No worries — maybe later! 🐻", "wave")
         updateMask()
     }
+    // Starts the game.
+    // UI: snapshot game overlay.
     function startGame(kind) {
         if (["carnage","darts","archery","jenga","jigsaw"].indexOf(kind) < 0) kind = "carnage"
         carnageInviteVisible = false; gameKind = kind; carnage = true
@@ -1551,7 +1680,11 @@ Window {
         captureHide = true; captureTimer.restart(); updateMask()
         reportEvent("game-start", kind)
     }
+    // Starts the carnage.
+    // UI: snapshot game overlay.
     function startCarnage() { startGame("carnage") }
+    // Ends the game.
+    // UI: snapshot game overlay.
     function endGame(quiet) {
         var kind = gameKind
         carnage = false; gameKind = ""; gameReady = false; aiming = false
@@ -1567,12 +1700,17 @@ Window {
             buddyLine(gameName(kind) + " over — Erin " + gameScoreErin
                 + ", Trio " + gameScoreBuddy + ". Desktop untouched. 🐻", "celebrate")
     }
+    // Ends the carnage.
+    // UI: snapshot game overlay.
     function endCarnage(quiet) { endGame(quiet) }
     // Target geometry on the snapshot (1920x1080 friendly, any screen)
+    // UI: snapshot game overlay.
     function layoutTarget() {
         targetR = Math.max(120, Math.min(240, height * 0.30, width * 0.20))
         targetX = width * 0.70; targetY = height * 0.47
     }
+    // Returns the target score.
+    // UI: snapshot game overlay.
     function targetScore(x, y) {
         var dx = x - targetX, dy = y - targetY
         var d = Math.sqrt(dx*dx + dy*dy), f = d / targetR
@@ -1585,11 +1723,14 @@ Window {
         if (f > 1) return 0
         return Math.max(1, 10 - Math.floor(f * 10))     // archery 10..1
     }
+    // Returns a Gaussian-distributed random value for game throws.
     function gauss() { // approx normal, mean 0, sd ~0.58
         return (Math.random() + Math.random() + Math.random() - 1.5) / 1.5
     }
+    // Throws the game shot.
+    // UI: snapshot game overlay.
     function throwGameShot(who, tx, ty) {
-        // Dart/arrow flies from Erin side / from him, sticks in, and
+        // Dart/arrow flies from the product owner side / from him, sticks in, and
         // cracks + holes the snapshot where it lands (screen damage).
         var sx = who === "buddy" ? buddy.x + buddySize * 0.85
                                  : width * 0.10
@@ -1601,6 +1742,8 @@ Window {
         if (who === "buddy") play(gameKind === "darts" ? "point" : "celebrate")
         destructionCanvas.requestPaint()
     }
+    // Returns the companion game shot.
+    // UI: snapshot game overlay.
     function buddyGameShot() {
         if (!gameReady || gameOver || gameTurn !== "buddy") return
         // He is good, not perfect: skill spread + occasional wild miss
@@ -1615,6 +1758,8 @@ Window {
                                        : "My shot! Wind, be kind… 🏹", "point")
         throwGameShot("buddy", tx, ty)
     }
+    // Returns the player game release.
+    // UI: snapshot game overlay.
     function playerGameRelease(x, y) {
         if (!gameReady || gameOver || gameTurn !== "erin") return
         var drag = Math.sqrt(Math.pow(x - aimStartX, 2)
@@ -1630,6 +1775,8 @@ Window {
         if (gameKind === "archery") tx += gameWind * 9 * (1.15 - power * 0.5)
         throwGameShot("erin", tx, ty)
     }
+    // Lands the game shot.
+    // UI: snapshot game overlay.
     function landGameShot(p) {
         var score = targetScore(p.tx, p.ty)
         gameShots.push({kind: p.kind, who: p.who, x: p.tx, y: p.ty, score: score})
@@ -1697,12 +1844,16 @@ Window {
         ["📝","Notes","#fdd835"],["⚙️","Settings","#78909c"],
         ["🛒","Store","#ec407a"],["💬","Chat","#26a69a"],
         ["📺","Video","#5e35b1"],["🗑️","Trash","#6d4c41"]]
+    // Returns the jenga geometry.
+    // UI: snapshot game overlay.
     function jengaGeom() {
         var bw = Math.max(120, Math.min(230, width * 0.17))
         var bh = Math.max(26, Math.min(38, height * 0.036))
         return {bw: bw, bh: bh, cx: width * 0.60,
                 baseY: height * 0.90, layers: 10}
     }
+    // Returns the jenga block rectangle.
+    // UI: snapshot game overlay.
     function jengaBlockRect(b) {
         var g = jengaGeom()
         var side = b.layer % 2 === 1 // alternate orientation each layer
@@ -1710,6 +1861,8 @@ Window {
                 y: g.baseY - (b.layer + 1) * g.bh,
                 w: g.bw - 4, h: g.bh - 4, side: side}
     }
+    // Sets up the jenga.
+    // UI: snapshot game overlay.
     function setupJenga() {
         var blocks = []
         for (var layer = 0; layer < 10; layer++)
@@ -1723,6 +1876,8 @@ Window {
         jengaDragDX = 0; jengaPulled = 0; jengaWobble = 0
         jengaToppled = false; gameScoreErin = 0; gameOver = false
     }
+    // Returns the jenga hit.
+    // UI: snapshot game overlay.
     function jengaHit(x, y) {
         for (var i = jengaBlocks.length - 1; i >= 0; i--) {
             var b = jengaBlocks[i]; if (b.gone) continue
@@ -1732,6 +1887,8 @@ Window {
         }
         return -1
     }
+    // Returns the jenga press.
+    // UI: snapshot game overlay.
     function jengaPress(x, y) {
         if (!gameReady || gameOver) return
         var i = jengaHit(x, y); if (i < 0) return
@@ -1742,6 +1899,8 @@ Window {
         jengaDrag = i; jengaDragDX = 0; aimStartX = x
         destructionCanvas.requestPaint()
     }
+    // Returns the jenga move.
+    // UI: snapshot game overlay.
     function jengaMove(x) {
         if (jengaDrag < 0) return
         var g = jengaGeom()
@@ -1752,6 +1911,8 @@ Window {
                       * (1 + jengaPulled * 0.12)
         destructionCanvas.requestPaint()
     }
+    // Returns the jenga release.
+    // UI: snapshot game overlay.
     function jengaRelease() {
         if (jengaDrag < 0) return
         var g = jengaGeom(), b = jengaBlocks[jengaDrag]
@@ -1786,6 +1947,8 @@ Window {
         }
         reportState(); destructionCanvas.requestPaint()
     }
+    // Handles jenga topple.
+    // UI: snapshot game overlay.
     function jengaTopple() {
         jengaToppled = true; gameOver = true; shake = 22
         var fall = []
@@ -1808,6 +1971,7 @@ Window {
         reportState(); destructionCanvas.requestPaint()
     }
     // ---- Desktop Jigsaw: shuffled snapshot tiles, drag + snap ----
+    // UI: snapshot game overlay.
     function setupJigsaw() {
         jigsawW = width * 0.84; jigsawH = height * 0.70
         jigsawX = width * 0.08; jigsawY = height * 0.17
@@ -1830,9 +1994,13 @@ Window {
         jigsawStartedAt = Date.now() / 1000; gameOver = false
         gameScoreErin = 0
     }
+    // Returns the jigsaw placed.
+    // UI: snapshot game overlay.
     function jigsawPlaced() {
         return jigsawTiles.filter(function(t) { return t.locked }).length
     }
+    // Returns the jigsaw drop.
+    // UI: snapshot game overlay.
     function jigsawDrop(index, px, py) {
         if (!gameReady || gameOver || index < 0
                 || index >= jigsawTiles.length) return
@@ -1877,12 +2045,16 @@ Window {
         }
         reportState(); destructionCanvas.requestPaint()
     }
+    // Returns the carnage rank.
+    // UI: snapshot game overlay.
     function carnageRank() {
         return carnageScore >= 12000 ? "🏆 Desktop Demolition Legend"
              : carnageScore >= 7000 ? "🥇 Carnage Champion"
              : carnageScore >= 3500 ? "🥈 GUI Wrecker"
              : carnageScore >= 1500 ? "🥉 Icon Menace" : "🐻 Warming up"
     }
+    // Scores the impact.
+    // UI: snapshot game overlay.
     function scoreImpact(power, kind) {
         if (!carnage || carnageRoundOver) return
         var now = Date.now() / 1000
@@ -1892,6 +2064,8 @@ Window {
         carnageScore += Math.round(power * (1 + carnageCombo * 0.25))
         if (carnageScore > carnageBest) { carnageBest = carnageScore; saveCfg() }
     }
+    // Sets the destruction.
+    // UI: destruction playground overlay.
     function setDestruction(on, quiet) {
         destruction = !!on; firingHeld = false; lastCutX = -100; lastCutY = -100
         lastWandX = -100; lastWandY = -100; if (!destruction) swarms = []
@@ -1904,6 +2078,8 @@ Window {
         }
         destructionCanvas.requestPaint(); updateMask()
     }
+    // Selects the weapon.
+    // UI: destruction playground overlay.
     function selectWeapon(name, shoutIt) {
         var w = normalizeWeapon(name) || (weaponNames.indexOf(name) >= 0 ? name : "")
         if (!w) return false
@@ -1913,11 +2089,14 @@ Window {
                   + weaponInfo[w].line, "point")
         destructionCanvas.requestPaint(); updateMask(); return true
     }
+    // Selects the quick tool.
     function selectQuickTool(index) {
         if (!destruction || capturingShortcut || panel.visible || menuPanel.visible) return false
         if (index < 0 || index >= quickTools.length) return false
         return selectWeapon(quickTools[index], false)
     }
+    // Escapes the destruction.
+    // UI: destruction playground overlay.
     function escapeDestruction() {
         if (capturingShortcut) { capturingShortcut = false; return true }
         if (menuPanel.visible) { closeMenu(); return true }
@@ -1926,6 +2105,8 @@ Window {
         if (destruction) { setDestruction(false); return true }
         return false
     }
+    // Repairs the destruction.
+    // UI: destruction playground overlay.
     function repairDestruction() {
         decals = []; destDebris = []; projectiles = []; beams = []; swarms = []
         lastCutX = -100; lastCutY = -100; lastWandX = -100; lastWandY = -100
@@ -1947,6 +2128,8 @@ Window {
         buddyLine("All repaired! Squeaky clean GUI ✨", "celebrate")
         destructionCanvas.requestPaint(); updateMask()
     }
+    // Parses the shout.
+    // UI: speech bubble.
     function parseShout(text) {
         var s = String(text || "").toLowerCase()
         if (carnageInviteVisible && /\b(yes|yeah|yep|sure|play|lets go|let's go)\b/.test(s)) {
@@ -1988,6 +2171,8 @@ Window {
         }
         return false
     }
+    // Adds the decal.
+    // UI: destruction playground overlay.
     function addDecal(kind, x, y, r, x2, y2, extra) {
         var d = {kind:kind, x:x, y:y, r:r, x2:(x2 === undefined ? x : x2),
                  y2:(y2 === undefined ? y : y2), seed:Math.random()*1000}
@@ -1995,6 +2180,8 @@ Window {
         decals.push(d)
         while (decals.length > 520) decals.shift()
     }
+    // Paints the splat.
+    // UI: destruction playground overlay.
     function paintSplat(x, y) {
         var color = paintColors[Math.floor(Math.random() * paintColors.length)]
         addDecal("paint-splat", x, y, 34 + Math.random() * 34, x, y,
@@ -2008,6 +2195,7 @@ Window {
         }
         scoreImpact(34, "paint-splat"); buddyReact(x, y, 30)
     }
+    // Handles novelty stamp.
     function noveltyStamp(x, y) {
         var glyph = stampGlyphs[stampIndex++ % stampGlyphs.length]
         var color = paintColors[Math.floor(Math.random() * paintColors.length)]
@@ -2016,6 +2204,8 @@ Window {
         scoreImpact(42, "stamp"); buddyReact(x, y, 34)
         buddyLine("Stamped! " + glyph, "clap")
     }
+    // Spawns the swarm.
+    // UI: destruction playground overlay.
     function spawnSwarm(x, y, kind) {
         var termites = kind === "termite-swarm"
         var agents = [], count = termites ? 34 : 46
@@ -2034,6 +2224,8 @@ Window {
                            : "Ants released! Watch that patch disappear! 🐜",
                   "celebrate")
     }
+    // Updates swarms.
+    // UI: destruction playground overlay.
     function updateSwarms(dt) {
         if (!destruction || !swarms.length) return
         var alive = []
@@ -2069,6 +2261,7 @@ Window {
         }
         swarms = alive
     }
+    // Points the segment distance.
     function pointSegmentDistance(px, py, x1, y1, x2, y2) {
         var dx = x2-x1, dy = y2-y1, len2 = dx*dx + dy*dy
         var t = len2 ? Math.max(0, Math.min(1,
@@ -2076,6 +2269,8 @@ Window {
         var qx = x1 + dx*t, qy = y1 + dy*t
         return Math.sqrt((px-qx)*(px-qx) + (py-qy)*(py-qy))
     }
+    // Handles magic wand erase.
+    // UI: destruction playground overlay.
     function magicWandErase(x, y) {
         // Drag-erase: subdivide the stroke and remove every decal the
         // wand passes over (cuts are segment-tested, not just centres).
@@ -2112,6 +2307,8 @@ Window {
         destructionCanvas.requestPaint()
         return erased
     }
+    // Spawns sparks.
+    // UI: destruction playground overlay.
     function spawnSparks(x, y, count, power) {
         var cols = ["#fff59d","#ffd54f","#ff8f00","#ffffff"]
         for (var i = 0; i < count && destDebris.length < 620; i++) {
@@ -2122,6 +2319,8 @@ Window {
                 rot:a, vr:0})
         }
     }
+    // Cuts the impact.
+    // UI: destruction playground overlay.
     function cutImpact(x, y, kind) {
         // Saws cut a LINE: drag and the groove follows the cursor,
         // subdivided so fast drags still leave a continuous cut.
@@ -2144,6 +2343,8 @@ Window {
         buddyReact(x, y, 42)
         destructionCanvas.requestPaint()
     }
+    // Spawns debris.
+    // UI: destruction playground overlay.
     function spawnDebris(x, y, count, power, fiery) {
         var cols = fiery ? ["#ffd54f","#ff8f00","#e53935","#5d4037"]
                          : ["#eceff1","#90a4ae","#455a64","#ffd54f"]
@@ -2161,6 +2362,8 @@ Window {
                 max:1.6+Math.random()*1.8, size:13+Math.random()*24,
                 color:"#78909c", shape:"smoke", rot:0, vr:0})
     }
+    // Handles companion react.
+    // UI: character overlay canvas.
     function buddyReact(x, y, power) {
         var cx = buddy.x + buddySize/2, cy = buddy.y + buddySize/2
         var d = Math.sqrt((x-cx)*(x-cx) + (y-cy)*(y-cy))
@@ -2174,6 +2377,8 @@ Window {
                        "Ha! Do another!"][Math.floor(Math.random()*4)],
                       ["laugh","point","surprised","clap"][Math.floor(Math.random()*4)])
     }
+    // Impacts the requested item.
+    // UI: destruction playground overlay.
     function impact(x, y, kind, power) {
         x = Math.max(0, Math.min(width, x)); y = Math.max(0, Math.min(height, y))
         if (kind === "bullet") { addDecal("hole", x, y, 7 + Math.random()*5); addDecal("crack", x, y, 26) }
@@ -2203,6 +2408,7 @@ Window {
         buddyReact(x, y, power)
         destructionCanvas.requestPaint()
     }
+    // Fires the at.
     function fireAt(x, y, name) {
         var w = name || weapon
         if (weaponNames.indexOf(w) < 0) return false
@@ -2273,6 +2479,8 @@ Window {
         }
         destructionCanvas.requestPaint(); updateMask(); return true
     }
+    // Updates the destruction.
+    // UI: destruction playground overlay.
     function updateDestruction(dt) {
         updateSwarms(dt)
         if (gameKind === "jenga" && jengaFalling.length) {
@@ -2348,10 +2556,13 @@ Window {
         if (destruction || decals.length || destDebris.length || projectiles.length || beams.length || swarms.length)
             destructionCanvas.requestPaint()
     }
+    // Returns a deterministic pseudo-random value for the given seed.
     function seeded(seed, n) { // stable pseudo-random per decal
         var v = Math.sin(seed * 127.1 + n * 311.7) * 43758.5453
         return v - Math.floor(v)
     }
+    // Draws the game target.
+    // UI: snapshot game overlay.
     function drawGameTarget(ctx) {
         // Dartboard / archery target painted ON the snapshot picture.
         var darts = gameKind === "darts"
@@ -2401,7 +2612,7 @@ Window {
                          targetX, targetY + targetR + 64)
         }
         ctx.shadowBlur = 0
-        // stuck darts/arrows (his and Erin's) in the board/desktop
+        // stuck darts/arrows (his and the product owner's) in the board/desktop
         for (var si = 0; si < gameShots.length; si++) {
             var q = gameShots[si]
             ctx.save(); ctx.translate(q.x, q.y)
@@ -2435,6 +2646,8 @@ Window {
         ctx.restore()
     }
 
+    // Draws the jenga.
+    // UI: snapshot game overlay.
     function drawJenga(ctx) {
         var g = jengaGeom()
         ctx.save()
@@ -2473,6 +2686,8 @@ Window {
             ctx.restore()
         }
     }
+    // Handles jenga round path.
+    // UI: snapshot game overlay.
     function jengaRoundPath(ctx, x, y, w, h, r) {
         ctx.beginPath()
         ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y)
@@ -2484,6 +2699,8 @@ Window {
         ctx.lineTo(x, y + r)
         ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath()
     }
+    // Draws the jenga block.
+    // UI: snapshot game overlay.
     function drawJengaBlock(ctx, x, y, w, h, b, hot, side) {
         ctx.save()
         ctx.shadowColor = "rgba(0,0,0,0.55)"; ctx.shadowBlur = hot ? 16 : 7
@@ -2508,6 +2725,8 @@ Window {
         ctx.fillText(b.label, x + h * 0.95, y + h / 2 + 1)
         ctx.restore(); ctx.textBaseline = "alphabetic"
     }
+    // Draws the jigsaw frame.
+    // UI: snapshot game overlay.
     function drawJigsawFrame(ctx) {
         ctx.save()
         ctx.fillStyle = "rgba(10,14,24,0.55)"
@@ -2524,6 +2743,8 @@ Window {
                      width / 2, jigsawY - 16)
         ctx.restore()
     }
+    // Draws the destruction.
+    // UI: destruction playground overlay.
     function drawDestruction(ctx) {
         ctx.clearRect(0, 0, width, height)
         ctx.save(); ctx.translate(shakeX, shakeY)
@@ -2939,6 +3160,8 @@ Window {
 
     Connections {
         target: Buddy
+        // Handles the command change or event.
+        // UI: companion API state shown in the right-click panel.
         function onCommand(json) {
             var o = JSON.parse(json)
             if (o.type === "custom-animation") {
@@ -3012,18 +3235,28 @@ Window {
                 root.reportState()
             }
         }
+        // Handles the transcript change or event.
+        // UI: talk controls and speech bubble.
         function onTranscript(text) {
             // Shout a weapon ("machine gun!", "laser!", "repair!") and
             // he equips / fires / cleans; anything else is conversation.
             if (!root.parseShout(text)) root.say("You said: " + text, "listen")
         }
+        // Handles the voice status change or event.
+        // UI: talk controls and speech bubble.
         function onVoiceStatus(text) { root.statusText = text; statusTimer.restart() }
+        // Handles the listening changed change or event.
+        // UI: talk controls and speech bubble.
         function onListeningChanged(on) {
             root.listening = on
             if (on) root.play("listen")
             else if (root.anim === "listen") root.play("think")
         }
+        // Handles the shortcut status changed change or event.
+        // UI: talk controls and speech bubble.
         function onShortcutStatusChanged(status) { root.shortcutStatus = status }
+        // Handles the snapshot ready change or event.
+        // UI: snapshot game overlay.
         function onSnapshotReady(json) {
             var o = JSON.parse(json)
             root.captureHide = false
@@ -3060,10 +3293,10 @@ Window {
     Timer { id: captureTimer; interval: 450
             onTriggered: Buddy.captureDesktopSnapshot() }
 
-    // Behaviour brain (Erin: infinitely entertaining, not annoying):
+    // Behaviour brain (product direction: infinitely entertaining, not annoying):
     // shuffle-bag antics (all 93 before any repeat), jokes on a long
     // cooldown, micro-behaviors between, mood/energy drift. Never
-    // interrupts Erin (drag/mic/panel), an AI script, or destruction.
+    // interrupts the product owner (drag/mic/panel), an AI script, or destruction.
     Timer {
         interval: 2000; running: root.wander && root.autonomous
             && !root.dragging && !root.airborne; repeat: true
@@ -3091,7 +3324,7 @@ Window {
                     * (0.7 + Math.random() * 0.9))
                 root.tellFact("", true); return
             }
-            // jokes: spaced minutes apart, dirty only if Erin opted in
+            // jokes: spaced minutes apart, dirty only if the product owner opted in
             if (root.jokesEnabled && now >= root.nextJokeAt) {
                 root.nextJokeAt = now + Math.max(90, root.jokeMinutes * 60
                     * (0.7 + Math.random() * 0.9))
@@ -3133,7 +3366,7 @@ Window {
         interval: 5000; running: true; repeat: true
         onTriggered: root.reportState()
     }
-    // Perf (Erin: "unusably slow"): the old clock ran 30fps forever,
+    // Perf (product direction: "unusably slow"): the old clock ran 30fps forever,
     // even asleep/idle, recomputing the pose and re-binding the whole
     // 3D rig each tick on a full-screen transparent window. Now the
     // frame rate follows activity: 30fps only while something is
@@ -3254,7 +3487,7 @@ Window {
                 if (root.decals.length) destructionCanvas.requestPaint()
             }
             root.pose = root.computePose()
-            // Perf (Erin: laggy): the buddy canvas is FULL-SCREEN.
+            // Perf (product direction: laggy): the buddy canvas is FULL-SCREEN.
             // In 3D it only paints overlay fx, so repainting it
             // 30x/s forever was pure waste. Paint only for the 2D
             // rig or while overlay fx are actually live (+1 clear).
@@ -3273,10 +3506,10 @@ Window {
             // The v0.20 perf cache could lose the very first mask
             // (sent before C++ had the window / before layer-shell
             // show) and then never resend it while he sat still --
-            // Erin: "hes not clickable now". 1x/s is cheap.
+            // product direction: "hes not clickable now". 1x/s is cheap.
             // Mask: only rebuild when he actually moved, a panel is
             // up, or the 1x/s safety force is due (compositor can
-            // drop it on show/resize -- Erin: not clickable). Building
+            // drop it on show/resize -- product direction: not clickable). Building
             // the key string every tick was pure churn while idle.
             root.maskElapsed += dt
             var maskMoved = Math.abs(buddy.x - root.maskBuddyX) > 2
@@ -3290,6 +3523,8 @@ Window {
                 root.updateMask(false)
         }
     }
+    // Updates the mask.
+    // UI: character placement on the desktop overlay.
     function updateMask(force) {
         if (!buddy || !palette || !bubble || !panel || !menuPanel || !fidgetPanel) return // children not created yet (width/visible handlers fire early)
         // Destruction mode captures the whole screen for aiming (the
@@ -3336,7 +3571,7 @@ Window {
         visible: root.seq !== "" // perf: no idle fullscreen layer
         onPaint: root.drawScene(getContext("2d"))
     }
-    Canvas { // local rain over the buddy only (Erin: HD 4600):
+    Canvas { // local rain over the buddy only (product direction: HD 4600):
         // buddy-mask-sized, follows him, never full-screen
         id: fxCanvas; z: 15
         x: buddy.x - root.buddySize * 0.72
@@ -3526,7 +3761,7 @@ Window {
         Loader {
             id: trioLoader
             // Visual overflow: headroom above the logical buddy box so
-            // hops/arms-up never clip at the View3D top (Erin).
+            // hops/arms-up never clip at the View3D top (product direction).
             x: -root.buddySize * 0.62; y: -root.buddySize * 0.55
             width: root.buddySize * 2.24; height: root.buddySize * 1.63
             // Dynamic load: missing QtQuick3D must not kill the buddy.
@@ -3552,7 +3787,7 @@ Window {
             }
         }
     }
-    // Buddy-sized canvas (perf, Erin: unusably slow): the old canvas
+    // Buddy-sized canvas (perf, product direction: unusably slow): the old canvas
     // was a full 1920x1080 texture composited over the desktop even
     // in 3D. Now it is the same small box as his input mask, follows
     // him, and is hidden entirely while the 3D rig shows with no
@@ -3576,7 +3811,7 @@ Window {
             // Drag in SCREEN coordinates (full-screen MouseArea):
             // buddy = cursor - grabDX/DY, absolute every event.
             // No item-local deltas, no overflow offset, no mapping
-            // layer left to drift (Erin: still off in 0.9.4).
+            // layer left to drift (product direction: still off in 0.9.4).
             property double grabDX: 0; property double grabDY: 0
             property double downRootX: 0; property double downRootY: 0
             property double movedMax: 0; property double downAt: 0
@@ -3639,7 +3874,7 @@ Window {
             onDoubleClicked: (m) => { if (root.onBuddy(m.x, m.y)) root.play("dance") }
         }
 
-    // Speech bubble / signs: NEVER off-screen (Erin, buddy bottom-right
+    // Speech bubble / signs: NEVER off-screen (the product owner, buddy bottom-right
     // on 1920x1080). Flip to his left near the right edge, to his right
     // near the left edge, above normally / below near the top, then
     // hard-clamp inside an 8px screen margin as the final word.
@@ -3741,7 +3976,7 @@ Window {
             }
         }
     }
-    // Tabbed right-click panel (Erin 2026-12-27): categorized
+    // Tabbed right-click panel (product direction (2026-12-27)): categorized
     // Quick / Antics / Paper / Play / Tools panes instead of the
     // old huge scrolling menu. Plain opaque, same look as the
     // tabbed Settings panel. No Flickable/ScrollView anywhere in
@@ -3940,7 +4175,7 @@ Window {
                 }
             }
             Rectangle { width: parent.width; height: 1; color: root.uiBorder }
-            // Pinned footer: the three things Erin reaches for most,
+            // Pinned footer: the three things the product owner reaches for most,
             // visible on every tab.
             Row { id: menuFooter; spacing: 8; width: parent.width
                 OpaqueButton { height: 38; width: (menuFooter.width - 16) * 0.46
@@ -3979,6 +4214,7 @@ Window {
                        verticalAlignment: Text.AlignVCenter; elide: Text.ElideRight }
                 OpaqueButton { text: "✖"; onClicked: root.closeFidget() }
             }
+            // UI area: fidget toy painting surface.
             Canvas {
                 id: fidgetCanvas; width: parent.width; height: parent.height - 108
                 onPaint: root.drawFidget(getContext("2d"))
@@ -4393,6 +4629,7 @@ Window {
                onActivated: root.escapeDestruction() }
 
     // ---- Shared pose: built-ins + DSL -> one pose object for 3D + 2D ----
+    // UI: character overlay canvas.
     function computePose() {
         var t = animT, a = anim
         var bob = 0, lean = 0, armL = 0.25, armR = -0.25, legSwing = 0
@@ -4413,10 +4650,14 @@ Window {
         var swingFL = 0, swingFR = 0, swingHL = 0, swingHR = 0
         var liftFL = 0, liftFR = 0, liftHL = 0, liftHR = 0
         var quadPitch = 0, quadRoll = 0, tailWag = s(t*2.2)*0.25
+        // Returns the gait.
+        // UI: character overlay canvas.
         function gait(p, amp, off) {
             return {swing: s(p + off) * amp,
                     lift: Math.pow(Math.max(0, c(p + off)), 1.5)}
         }
+        // Walks the gait.
+        // UI: character overlay canvas.
         function walkGait(tt) { // bear pacing walk: same-side pairs,
             var p = tt * 5.6    // hind a beat behind front, body rolls
             var fl = gait(p, .55, 0), hl = gait(p, .55, .35)
@@ -4426,6 +4667,8 @@ Window {
             quadRoll = s(p) * .07; bob = Math.abs(s(p)) * 2.5
             quadPitch = s(p * 2) * .02; tailWag = s(p) * .4
         }
+        // Runs the gait.
+        // UI: character overlay canvas.
         function runGait(tt) { // bound: front pair, then hind pair,
             var p = tt * 9.5   // spine pitches, suspension between
             var fl = gait(p, .85, 0), fr = gait(p, .85, .25)
@@ -4435,7 +4678,7 @@ Window {
             quadPitch = s(p) * .13; bob = 4 + s(p) * 5; tailWag = s(p) * .5
         }
         if (a === "idle") { bob = s(t*2)*2; armL = .25+s(t*2)*.06; armR = -.25-s(t*2)*.06
-            // quadruped idle, subtle + natural (Erin): breathing,
+            // quadruped idle, subtle + natural (product direction): breathing,
             // blinking, looking around, ear twitches, weight shift,
             // sniffing, a scratch, a tiny yawn, paw lift, tail sway.
             // A slow variant cycle keeps it alive, never twitchy.
@@ -4460,7 +4703,7 @@ Window {
             } else if (iv === 4) { // weight shift + tail thump
                 quadRoll += .05 * ienv; tailWag = s(t*5)*.55*ienv
                 liftHL = .35 * ienv
-            } else if (iv === 5) { // look at Erin, head tilt, soft blink
+            } else if (iv === 5) { // look at the product owner, head tilt, soft blink
                 headRotY = .45 * ienv; headTilt = .14 * ienv
                 lookX = .8 * ienv; eyeOpen = 1 - .5 * Math.pow(ienv, 6)
             }
@@ -4745,6 +4988,7 @@ Window {
     // sheet of paper (normal stick arms, very small stubby stick
     // legs; arms hidden while folding/rolling/transforming),
     // pencil with stick arms/legs; faces; shadows.
+    // UI: character overlay canvas.
     function drawDeskTrio2D(ctx, cp, t) {
         var jump = anim === "jump" ? Math.abs(Math.sin(t * 5)) * 52
             : (anim === "celebrate" || anim === "clap" || anim === "dance")
@@ -4752,13 +4996,16 @@ Window {
             : anim === "idle" ? Math.pow(Math.max(0, Math.sin(t * 0.9)), 18) * 20 : 0
         var bowA = anim === "bow"
             ? Math.abs(Math.sin(Math.min(t * 1.8, Math.PI))) * 0.75 : 0
-        // Erin: bow bends FORWARD for all characters (2D fallback
+        // product direction: bow bends FORWARD for all characters (2D fallback
         // too): below the waist (58) upright, above it the body
         // flexes progressively - top drops/foreshortens most.
+        // UI: character overlay canvas.
         function bendPt(x, y) {
             var e = Math.max(0, -y - 58)
             return [x * (1 - bowA * e / 280), y + bowA * e * e / 92]
         }
+        // Traces a path bent by the current character pose.
+        // UI: character overlay canvas.
         function bentPath(pts) {
             ctx.beginPath()
             for (var i = 0; i < pts.length; i++) {
@@ -4772,10 +5019,14 @@ Window {
             }
             ctx.closePath()
         }
+        // Draws a rectangle bent by the current character pose.
+        // UI: character overlay canvas.
         function bentRect(x, y, w, h, fill) {
             ctx.fillStyle = fill
             bentPath([[x,y],[x+w,y],[x+w,y+h],[x,y+h]]); ctx.fill()
         }
+        // Draws a line bent by the current character pose.
+        // UI: speech bubble.
         function bentLine(x1, y1, x2, y2) {
             ctx.beginPath()
             for (var j = 0; j <= 10; j++) {
@@ -4784,6 +5035,8 @@ Window {
             }
             ctx.stroke()
         }
+        // Draws the crate 2 d.
+        // UI: character overlay canvas.
         function drawCrate2D() {
             // crate: wooden shipping crate, plank front, frame
             // battens, eyes/eyebrows/mouth, stick arms + legs;
@@ -4808,6 +5061,8 @@ Window {
             stick(car2[0], car2[1], 46, cp.armR.rotateZ - 0.35)
             ctx.restore()
         }
+        // Draws the pencil 2 d.
+        // UI: character overlay canvas.
         function drawPencil2D() {
             ctx.save(); ctx.translate(trioAll ? 92 : 0, 0)
             stick(-11, -44, 40, cp.legL.rotateZ); stick(11, -44, 40, cp.legR.rotateZ)
@@ -4825,8 +5080,12 @@ Window {
             stick(ar[0], ar[1], 42, cp.armR.rotateZ - 0.3)
             ctx.restore()
         }
+        // Draws the soft shadow under the character.
+        // UI: character overlay canvas.
         function shadow(x, w) { ctx.fillStyle = "rgba(0,0,0,0.28)"; ctx.beginPath()
             ctx.ellipse(x, 3, w, 7, 0, 0, 6.29); ctx.fill() }
+        // Draws the character face for the current pose and expression.
+        // UI: character overlay canvas.
         function face(x, y, gap, r) {
             for (var e = -1; e <= 1; e += 2) {
                 ctx.fillStyle = "#ffffff"; ctx.beginPath()
@@ -4850,6 +5109,8 @@ Window {
             ctx.beginPath(); ctx.ellipse(x - gap - 11, y + r + 3, 7, 4.5, 0, 0, 6.29); ctx.fill()
             ctx.beginPath(); ctx.ellipse(x + gap + 11, y + r + 3, 7, 4.5, 0, 0, 6.29); ctx.fill()
         }
+        // Draws one stick-figure limb segment.
+        // UI: character overlay canvas.
         function stick(x, y, len, ang) {
             ctx.save(); ctx.translate(x, y); ctx.rotate(ang)
             ctx.strokeStyle = "#263238"; ctx.lineWidth = 5; ctx.lineCap = "round"
@@ -4897,9 +5158,10 @@ Window {
         var pm = seqPhase === "action" ? seq : "", pt = seqT
         // paper transforming (folding/rolling/turning into
         // anything): NO eyes/brows/mouth, NO stick arms, NO stick legs
-        // at all (Erin) - plain paper until flat sheet again
+        // at all (product direction) - plain paper until flat sheet again
         var paperTransform = pm === "paper-roll" || pm === "paper-airplane"
                              || pm.indexOf("origami-") === 0
+        // Returns a smoothed value for character motion.
         function sm(x) { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x) }
         var rollA = pm !== "paper-roll" ? 0 : pt < 2.2 ? sm(pt / 2.2)
                   : pt < 4.8 ? 1 : 1 - sm((pt - 4.8) / 2.2)
@@ -4915,6 +5177,7 @@ Window {
         var origA = okind === "" ? 0 : sm(olt / (odur * 0.28))
                   * (1 - sm((olt - odur * 0.78) / (odur * 0.2)))
         var morphA = Math.max(planeA, origA)
+        // Draws a filled polygon from the given points.
         function poly(pts, fill) { ctx.fillStyle = fill; ctx.strokeStyle = "#90a4ae"
             ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1])
             for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1])
@@ -4999,14 +5262,14 @@ Window {
             ctx.ellipse(0, tubeY, 54, tubeR * 0.55, 0, 0, 6.29); ctx.stroke()
             ctx.strokeStyle = "#f2a9a9"; ctx.beginPath()
             ctx.moveTo(-46, tubeY - tubeR * 0.4); ctx.lineTo(46, tubeY - tubeR * 0.4); ctx.stroke()
-            // plain scroll: no face while rolled (Erin)
+            // plain scroll: no face while rolled (product direction)
             ctx.restore()
             // pencil still drawn below; skip flat sheet
             if (showPencil) drawPencil2D()
             if (showCrate) drawCrate2D() // front and centre, drawn last
             return
         }
-        // paper legs: very small and stubby (Erin)
+        // paper legs: very small and stubby (product direction)
         if (!paperTransform) { // no legs while transforming
             stick(-24, -18, 16, cp.legL.rotateZ); stick(24, -18, 16, cp.legR.rotateZ)
         }
@@ -5032,6 +5295,8 @@ Window {
         if (showCrate) drawCrate2D()
     }
 
+    // Draws the companion.
+    // UI: character overlay canvas.
     function drawBuddy(ctx, w, h) {
         ctx.clearRect(0, 0, w, h)
         // canvas is buddy-sized; drawing stays in screen coords
@@ -5075,6 +5340,7 @@ Window {
     }
 
     // ---- Sequence props (screen coords) ----
+    // UI: character overlay canvas.
     function drawScene(ctx) {
         ctx.clearRect(0, 0, width, height)
         if (!seq || !seqIcon) return
@@ -5152,6 +5418,8 @@ Window {
         }
     }
 
+    // Draws the antic.
+    // UI: character overlay canvas.
     function drawAntic(ctx, ix, iy, t) {
         var hx = buddy.x + buddySize/2 + facing * buddySize * 0.36
         var hy = buddy.y + buddySize * 0.4
@@ -5556,6 +5824,8 @@ Window {
         }
         ctx.restore()
     }
+    // Draws the trash can.
+    // UI: character overlay canvas.
     function drawTrashCan(ctx, x, y, sc) {
         ctx.save(); ctx.translate(x, y); ctx.scale(sc, sc)
         ctx.fillStyle = "#90a4ae"; ctx.strokeStyle = "#455a64"; ctx.lineWidth = 3
@@ -5568,6 +5838,8 @@ Window {
         ctx.fillStyle = "#37474f"; ctx.beginPath(); ctx.ellipse(0,-34,24,5,0,0,6.29); ctx.fill()
         ctx.restore()
     }
+    // Draws the text icon.
+    // UI: character overlay canvas.
     function drawTextIcon(ctx, x, y, label) {
         ctx.save(); ctx.translate(x, y)
         ctx.fillStyle = "#ffffff"; ctx.strokeStyle = "#90a4ae"; ctx.lineWidth = 2.5
@@ -5582,6 +5854,8 @@ Window {
         ctx.shadowColor = "rgba(0,0,0,0.8)"; ctx.shadowBlur = 4
         ctx.fillText(label, 0, 48); ctx.restore()
     }
+    // Draws the basketball.
+    // UI: character overlay canvas.
     function drawBasketball(ctx, x, y, r, rot) {
         ctx.save(); ctx.translate(x, y); ctx.rotate(rot)
         var g = ctx.createRadialGradient(-r*.35,-r*.35,r*.15,0,0,r)
@@ -5595,6 +5869,8 @@ Window {
         ctx.beginPath(); ctx.ellipse(r*.95,0,r*.55,r*.95,0,0,6.29); ctx.stroke()
         ctx.restore()
     }
+    // Draws the paper.
+    // UI: character overlay canvas.
     function drawPaper(ctx, x, y, w, h, fold) {
         ctx.save(); ctx.translate(x, y); ctx.rotate(-0.04)
         ctx.shadowColor = "rgba(0,0,0,0.35)"; ctx.shadowBlur = 9; ctx.shadowOffsetY = 4
@@ -5616,6 +5892,8 @@ Window {
         ctx.fillStyle = "#e53935"; ctx.fillRect(-w/2+8,-h/2+6,3,h-12) // margin
         ctx.restore()
     }
+    // Draws overlay effects.
+    // UI: character overlay canvas.
     function drawOverlayFx(ctx, t, a, eyeShape) {
         // sleep Zzz / think dots / celebrate confetti
         ctx.fillStyle = "#3c40c6"; ctx.font = "bold 20px sans-serif"

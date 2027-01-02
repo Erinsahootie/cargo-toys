@@ -1,12 +1,12 @@
 # Voice setup (all local, no cloud)
 
-Erin: "he sounds fucking awful", "even more robotic and slower", then
+the maintainer: "he sounds fucking awful", "even more robotic and slower", then
 "can we just use different voice software" and "we cant stream the
 drs voice?" Yes to both — this doc is the result.
 
 ## The pick: Kokoro (new primary)
 
-Free local TTS options, judged for Joel's box (Debian 13 KDE,
+Free local TTS options, judged for the reference machine (Debian 13 KDE,
 i5-4590S, 10 GB, no training GPU):
 
 | Engine | Quality | Install friction | Verdict |
@@ -35,7 +35,7 @@ ends `COMPLETED SUCCESS!!!`, sets that voice as Buddy's default in
 every installed natural voice one by one (Pied-style), then pick in
 the voice picker. Restart the buddy after installing.
 
-Same thing from a terminal, one at a time on Joel's box:
+Same thing from a terminal, one at a time on the reference machine:
 ```
 desktop-buddy-install-voice
 ```

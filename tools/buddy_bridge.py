@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""buddy-bridge — connect Dr. Useful / Angel to Cargo Toys-Build Break via clubhouse.
+"""buddy-bridge — connect the companion agents to Cargo Toys-Build Break via clubhouse.
 SPDX-License-Identifier: GPL-3.0-or-later
 
-Runs ON Joel's box, outbound only. No inbound ports are opened and the
+Runs ON the reference box, outbound only. No inbound ports are opened and the
 buddy's localhost token never leaves the box: this bridge reads it from
 ~/.config/desktop-buddy/token and talks to 127.0.0.1:18765 itself.
 
@@ -11,11 +11,11 @@ How it works:
   2. `buddy-bridge setup` stores that agent's clubhouse token locally
      (~/.config/desktop-buddy/clubhouse-token, 0600, typed on the box,
      never in chat) plus bridge.json (room, URL, allowlist).
-  3. Erin turns ON Settings -> "Clubhouse bridge" in the buddy (OFF by
+  3. The product owner turns ON Settings -> "Clubhouse bridge" in the buddy (OFF by
      default). Until then this process idles and touches nothing.
   4. The bridge polls the room outbound (https MagicDNS / tailnet /
-     loopback only, redirects refused). Dr/Angel post one line:
-         buddy say Hi Erin! --anim wave
+     loopback only, redirects refused). The companion agents post one line:
+         buddy say Hi the product owner! --anim wave
          buddy animate dance
          buddy antic trash-basketball
          buddy check performance
@@ -26,12 +26,12 @@ How it works:
          buddy fact [bear|tech|space|nature]
          buddy state
          buddy script [{"type":"walkTo","target":"trash"},{"type":"antic","antic":"watch-tv"}]
-         buddy voice https://example/clip.mp3 Hi Erin, it's really me
+         buddy voice https://example/clip.mp3 Hi the product owner, it's really me
      Allowlist ONLY: say / animate / antic / check (read-only) / walk /
      follow / stop / joke / fact / state / script (validated safe steps) /
-     voice (Dr's actual voice clip, separate Settings toggle, off
+     voice (the companion agent's actual voice clip, separate Settings toggle, off
      default). No destruction, no animate-create, no shell, ever.
-     Adult jokes only if Erin turned Adult humor on in Settings.
+     Adult jokes only if the product owner turned Adult humor on in Settings.
   5. Results post back as `BUDDY-RESULT ...`; mic transcripts post as
      `BUDDY-INBOX ...` only if Settings -> "Bridge posts mic" is on
      (also off by default).
@@ -42,6 +42,10 @@ Commands:
   buddy-bridge run       # poll loop (systemd --user friendly)
   buddy-bridge once      # one poll cycle (testing)
 """
+# ------------------------------------------------------------
+# Purpose: Cargo Toys-Build Break support tooling.
+# UI links: supports the companion overlay in qml/Main.qml through the localhost API in cpp/main.cpp.
+
 import getpass, hashlib, ipaddress, json, os, pathlib, re, socket, sys, time
 import urllib.error, urllib.parse, urllib.request
 
@@ -74,11 +78,14 @@ VOICE_EXTS = {".wav", ".mp3", ".ogg", ".opus", ".m4a", ".flac"}
 POLL_SECONDS = 4
 
 
+# Returns the configuration directory.
+# UI: settings section of the right-click panel.
 def config_dir():
     return pathlib.Path(os.environ.get(
         "XDG_CONFIG_HOME", pathlib.Path.home() / ".config")) / "desktop-buddy"
 
 
+# Reads the JSON.
 def _read_json(path, default):
     try:
         return json.loads(path.read_text())
@@ -86,6 +93,8 @@ def _read_json(path, default):
         return default
 
 
+# Loads the configuration.
+# UI: settings section of the right-click panel.
 def load_config():
     cfg = {"clubhouseUrl": DEFAULT_URL, "room": DEFAULT_ROOM,
            "agentId": "desktop-buddy", "allowFrom": list(DEFAULT_ALLOW_FROM),
@@ -94,22 +103,29 @@ def load_config():
     return cfg
 
 
+# Loads settings.
+# UI: settings section of the right-click panel.
 def load_settings():
-    # Buddy's own settings.json is the master switch (Erin's toggle).
+    # Buddy's own settings.json is the master switch (the product owner's toggle).
     return _read_json(config_dir() / "settings.json", {})
 
 
+# Bridges the enabled.
+# UI: companion API state shown in the right-click panel.
 def bridge_enabled(settings=None):
     return (settings if settings is not None else load_settings()) \
         .get("bridgeEnabled") is True
 
 
+# Returns whether the voice is enabled.
+# UI: talk controls and speech bubble.
 def voice_enabled(settings=None):
-    # Dr's real voice clips: separate opt-in, off by default.
+    # the companion agent's real voice clips: separate opt-in, off by default.
     return (settings if settings is not None else load_settings()) \
         .get("bridgeVoiceEnabled") is True
 
 
+# Returns whether the inbox is enabled.
 def inbox_enabled(settings=None):
     return (settings if settings is not None else load_settings()) \
         .get("bridgePostInbox") is True
@@ -139,11 +155,14 @@ def validate_clubhouse_url(url):
                      "or *.ts.net; use https otherwise")
 
 
+# _NoRedirect: Redirect handler that refuses every redirect, so credentials never follow one.
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    # Returns the redirect request.
     def redirect_request(self, *a, **k):
         return None  # never follow a redirect carrying a bearer token
 
 
+# Returns the http as JSON.
 def http_json(method, url, token, body=None, timeout=10):
     req = urllib.request.Request(
         url, method=method,
@@ -161,23 +180,27 @@ def http_json(method, url, token, body=None, timeout=10):
             return e.code, {"error": e.reason}
 
 
+# Returns the companion token.
+# UI: character overlay canvas.
 def buddy_token():
     p = config_dir() / "token"
     return p.read_text().strip() if p.exists() else ""
 
 
+# Returns the clubhouse token.
 def clubhouse_token():
     p = config_dir() / "clubhouse-token"
     return p.read_text().strip() if p.exists() else ""
 
 
-# ---- Dr's actual voice clips -------------------------------------------
+# ---- the companion agent's actual voice clips -------------------------------------------
 # Not realtime streaming: Dr generates a clip, posts its https link,
 # bridge (poll ~4s) downloads + buddy plays it. Seconds of latency,
 # like a voice note, not a live call. Privacy: whoever can read the
 # #buddy room sees the link; expiring anyone-with-link storage links
-# are readable by anyone holding them until expiry. Erin opts in via
+# are readable by anyone holding them until expiry. The product owner opts in via
 # Settings -> "Bridge voice clips" (off by default).
+# UI: talk controls and speech bubble.
 def validate_voice_url(url):
     u = urllib.parse.urlparse((url or "").strip())
     if u.scheme != "https" or not u.hostname:
@@ -200,6 +223,7 @@ def validate_voice_url(url):
     return url.strip()
 
 
+# Returns the host is public.
 def _host_is_public(host):
     try:
         infos = socket.getaddrinfo(host, 443, proto=socket.IPPROTO_TCP)
@@ -214,12 +238,15 @@ def _host_is_public(host):
     return bool(infos)
 
 
+# _VoiceRedirect: Owns the voice redirect state and behaviour. UI: talk controls and speech bubble.
 class _VoiceRedirect(urllib.request.HTTPRedirectHandler):
+    # Returns the redirect request.
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         validate_voice_url(newurl)  # https + public only, every hop
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
+# Returns the sniff audio ext.
 def sniff_audio_ext(data):
     if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
         return ".wav"
@@ -432,6 +459,7 @@ def execute(cmd, args, buddy_call=None, settings=None, voice_opener=None):
     return r
 
 
+# Formats the result.
 def format_result(msg_id, cmd, args, result):
     if cmd == "check":
         lines = [f"BUDDY-RESULT {msg_id} check {args['kind']}: "
@@ -461,11 +489,14 @@ def format_result(msg_id, cmd, args, result):
 
 
 # ---- bridge state (last seen message; replay protection) ----------------
+# UI: companion API state shown in the right-click panel.
 def load_state():
     return _read_json(config_dir() / "bridge-state.json",
                       {"lastSeenId": "", "processed": []})
 
 
+# Saves the state.
+# UI: settings section of the right-click panel.
 def save_state(state):
     d = config_dir(); d.mkdir(parents=True, exist_ok=True)
     state["processed"] = state.get("processed", [])[-200:]
@@ -474,7 +505,9 @@ def save_state(state):
     os.chmod(p, 0o600)
 
 
+# Bridge: Owns the bridge state and behaviour. UI: companion API state shown in the right-click panel.
 class Bridge:
+    # Initialises the instance with the given parameters.
     def __init__(self, cfg=None, club_call=None, buddy_call=None):
         self.cfg = cfg or load_config()
         self.url = validate_clubhouse_url(self.cfg["clubhouseUrl"])
@@ -487,6 +520,7 @@ class Bridge:
                                            clubhouse_token(), b))
         self._buddy = buddy_call
 
+    # Returns the post.
     def post(self, text):
         code, r = self._club("POST", f"/rooms/{self.room}/messages",
                              {"body": text[:9500]})
@@ -531,7 +565,7 @@ class Bridge:
             if body.startswith(("BUDDY-RESULT", "BUDDY-INBOX")):
                 continue
             if m.get("from", "").lower() not in self.allow_from:
-                continue  # not Dr/Angel/Erin/Joel: ignore silently
+                continue  # not the companion agents/project direction: ignore silently
             try:
                 parsed = parse_command(body)
             except ValueError as e:
@@ -562,6 +596,7 @@ class Bridge:
             actions += self._post_inbox()
         return actions
 
+    # Returns the post inbox.
     def _post_inbox(self):
         call = self._buddy or (lambda m, p, b=None: http_json(
             m, BUDDY_BASE + p, buddy_token(), b))
@@ -618,6 +653,7 @@ def cmd_setup(argv):
     return 0
 
 
+# Handles the cmd status notification.
 def cmd_status(argv):
     cfg, settings = load_config(), load_settings()
     print(f"buddy-bridge {VERSION}")
@@ -638,6 +674,8 @@ def cmd_status(argv):
     return 0
 
 
+# Returns the cmd run.
+# UI: character overlay canvas.
 def cmd_run(argv):
     bridge = Bridge()
     once = "once" in argv
@@ -654,6 +692,7 @@ def cmd_run(argv):
         time.sleep(max(2, int(bridge.cfg.get("pollSeconds", POLL_SECONDS))))
 
 
+# Program entry point: parses arguments and runs the application.
 def main(argv):
     cmd = argv[0] if argv else "status"
     if cmd == "setup":

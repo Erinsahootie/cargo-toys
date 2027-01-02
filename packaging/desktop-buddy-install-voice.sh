@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Cargo Toys-Build Break natural voice installer — Pied-style, one command.
-# Erin found Pied (GUI that installs Piper + previews/downloads
+# the product owner found Pied (GUI that installs Piper + previews/downloads
 # voices) and asked for a small voice engine so Buddy sounds good.
 # This is that, built in: no Flatpak/Snap/AppImage, no sudo.
 #
@@ -21,7 +21,13 @@
 # (MODEL_CARD is downloaded next to the voice — read it; e.g. Ryan
 # is CC BY-NC-SA 4.0, personal use). Debian apt "piper" is a gaming
 # mouse app, not TTS — never install that.
+# ------------------------------------------------------------
+# Purpose: build and packaging steps for the product.
+# UI links: none; produces the installed application whose
+# interface is defined by the QML sources in this project.
+
 set -u
+# Reports a fatal error and exits with a failure status.
 fail() { echo "COMPLETELY FAILED!!! — desktop-buddy voice install: $1"; exit 1; }
 BASE="$HOME/.local/share/desktop-buddy"
 KOKORO_VOICES="am_michael bm_george am_adam am_onyx af_heart bf_emma"
@@ -32,6 +38,8 @@ en_GB-alan-medium|en/en_GB/alan/medium|British male
 en_US-amy-medium|en/en_US/amy/medium|US female
 en_US-lessac-medium|en/en_US/lessac/medium|US female, clear"
 
+# Lists voices.
+# UI: talk controls and speech bubble.
 list_voices() {
   echo "Kokoro natural voices (one ~142 MB download gets all of them):"
   for v in $KOKORO_VOICES; do echo "  kokoro $v"; done
@@ -41,6 +49,7 @@ list_voices() {
   echo "Preview what is installed: desktop-buddy-install-voice preview"
 }
 
+# Plays the wav.
 play_wav() {
   for player in pw-play paplay aplay; do
     if command -v "$player" >/dev/null; then "$player" "$1" || true; return; fi
@@ -48,6 +57,7 @@ play_wav() {
   echo "(no pw-play/paplay/aplay found — voice file made but not played)"
 }
 
+# Downloads the requested item.
 download() { # url dest
   if command -v curl >/dev/null; then
     curl -fL --retry 3 -o "$2.part" "$1" || fail "download $1"
@@ -61,6 +71,7 @@ download() { # url dest
 
 # Make the installed voice Buddy's default, keeping every other
 # setting. This is what makes "default good" stick after install.
+# UI: talk controls and speech bubble.
 set_default_voice() {
   python3 - "$1" <<'PYEOF' || fail "save default voice to settings.json"
 import json, os, sys, tempfile
@@ -88,6 +99,7 @@ print("Default voice set:", sys.argv[1])
 PYEOF
 }
 
+# Handles kokoro helper.
 kokoro_helper() {
   for c in /usr/lib/desktop-buddy/kokoro_say.py \
            /usr/share/desktop-buddy/src/tools/kokoro_say.py \
@@ -96,6 +108,7 @@ kokoro_helper() {
   done
 }
 
+# Handles kokoro speak.
 kokoro_speak() { # voice text
   local wav
   wav="$(mktemp /tmp/desktop-buddy-voice.XXXXXX.wav)"
@@ -108,6 +121,7 @@ kokoro_speak() { # voice text
   rm -f "$wav"
 }
 
+# Installs the kokoro.
 install_kokoro() {
   local voice="${1:-am_michael}"
   case " $KOKORO_VOICES " in *" $voice "*) ;; *)
@@ -138,12 +152,14 @@ install_kokoro() {
   echo "COMPLETED SUCCESS!!!"
 }
 
+# Handles piper path for.
 piper_path_for() {
   echo "$PIPER_CATALOGUE" | while IFS='|' read -r n p d; do
     [ "$n" = "$1" ] && echo "$p"
   done
 }
 
+# Handles piper speak.
 piper_speak() { # model-file text
   local wav
   wav="$(mktemp /tmp/desktop-buddy-voice.XXXXXX.wav)"
@@ -154,6 +170,7 @@ piper_speak() { # model-file text
   rm -f "$wav"
 }
 
+# Installs the piper.
 install_piper() {
   local voice="${1:-en_US-ryan-medium}"
   local rel
@@ -189,6 +206,8 @@ install_piper() {
   echo "COMPLETED SUCCESS!!!"
 }
 
+# Handles preview voices.
+# UI: talk controls and speech bubble.
 preview_voices() {
   local heard=0
   if [ -x "$BASE/kokoro-venv/bin/python" ] && [ -s "$BASE/kokoro/kokoro-v1.0.int8.onnx" ] \

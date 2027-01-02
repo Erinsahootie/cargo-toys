@@ -1,6 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
+# ------------------------------------------------------------
+# Purpose: build and packaging steps for the product.
+# UI links: none; produces the installed application whose
+# interface is defined by the QML sources in this project.
+
 set -u; cd "$(dirname "$0")/.."
+# Reports a fatal error and exits with a failure status.
 fail() { echo "COMPLETELY FAILED!!! — desktop-buddy deb: $1"; exit 1; }
 command -v dpkg-deb >/dev/null || fail "dpkg-deb missing"
 VERSION=0.34.0

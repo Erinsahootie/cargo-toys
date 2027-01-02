@@ -3,6 +3,10 @@
 seconds, quadruped, pose style, particles). QML carries the same
 table (kept in sync by tests). SPDX-License-Identifier: GPL-3.0-or-later
 """
+# ------------------------------------------------------------
+# Purpose: Cargo Toys-Build Break support tooling.
+# UI links: supports the companion overlay in qml/Main.qml through the localhost API in cpp/main.cpp.
+
 NEW_ANTICS = [
  ("dig-hole","🕳️","Digging for buried treasure… or snacks.",5.5,1,"dig","leaves"),
  ("chase-butterfly","🦋","Butterfly! Come back, tiny flying flower!",6,1,"chase","sparkles"),

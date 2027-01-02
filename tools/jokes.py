@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
 """Cargo Toys-Build Break joke library: bear/tech, clean + adult (opt-in only).
 
-Adult jokes are ONLY told when Erin turns on Settings -> Adult humor
+Adult jokes are ONLY told when the product owner turns on Settings -> Adult humor
 (off by default). QML carries the same lists (generated, kept in sync
 by tests). SPDX-License-Identifier: GPL-3.0-or-later
 """
+# ------------------------------------------------------------
+# Purpose: Cargo Toys-Build Break support tooling.
+# UI links: supports the companion overlay in qml/Main.qml through the localhost API in cpp/main.cpp.
+
 CLEAN_JOKES = [
  ("Why did the bear bring a ladder to the bar?","He heard the drinks were on the house."),
  ("What do you call a bear with no teeth?","A gummy bear."),

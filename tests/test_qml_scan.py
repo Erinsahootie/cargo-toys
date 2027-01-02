@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """QML static scan regression: duplicate ids/handlers/properties and
-uppercase property names fail Qt's QML loader on-box (Rocky/Angel lesson)."""
+uppercase property names fail Qt's QML loader on-box (Rocky/the companion agent lesson)."""
+# ------------------------------------------------------------
+# Purpose: regression tests; source-text pins guard UI wiring
+# in qml/Main.qml, qml/DeskTrio3D.qml, and cpp/main.cpp.
+# UI links: pins name the panel, bubble, and overlay areas
+# whose wiring must not regress.
+
 import collections
 import glob
 import os
@@ -10,6 +16,7 @@ import unittest
 QML = sorted(glob.glob(os.path.join(os.path.dirname(__file__), "..", "qml", "*.qml")))
 
 
+# Regression test: scans .
 def scan(path):
     src = open(path).read()
     lines = src.splitlines()
@@ -41,10 +48,13 @@ def scan(path):
     return ids, dup_ids, upper, issues
 
 
+# QmlScan: Owns the QML scan state and behaviour.
 class QmlScan(unittest.TestCase):
+    # Regression test: QML files present.
     def test_qml_files_present(self):
         self.assertTrue(QML)
 
+    # Regression test: no duplicate identifiers or uppercase properties.
     def test_no_duplicate_ids_or_uppercase_properties(self):
         for f in QML:
             ids, dup, upper, _ = scan(f)
@@ -52,6 +62,7 @@ class QmlScan(unittest.TestCase):
             self.assertEqual(upper, [], f"{f} uppercase properties")
             self.assertEqual(len(ids), len(set(ids)), f)
 
+    # Regression test: no duplicate handlers or properties per scope.
     def test_no_duplicate_handlers_or_properties_per_scope(self):
         for f in QML:
             _, _, _, issues = scan(f)
@@ -62,9 +73,12 @@ if __name__ == "__main__":
     unittest.main()
 
 
+# OverlayPlacement: Owns the overlay placement state and behaviour. UI: character placement on the desktop overlay.
 class OverlayPlacement(unittest.TestCase):
-    """Joel on-box: talking bubble/sign rendered below the dock."""
+    """reference-machine: talking bubble/sign rendered below the dock."""
 
+    # Regression test: overlays clamp above dock band.
+    # UI: character placement on the desktop overlay.
     def test_overlays_clamp_above_dock_band(self):
         src = open(os.path.join(os.path.dirname(__file__), "..",
                                 "qml", "Main.qml")).read()

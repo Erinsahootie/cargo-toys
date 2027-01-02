@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""buddyctl — control Cargo Toys-Build Break hook-in API (Angel / Dr. Useful).
+"""buddyctl — control Cargo Toys-Build Break hook-in API (the companion agents).
 SPDX-License-Identifier: GPL-3.0-or-later
 Reads token from ~/.config/desktop-buddy/token, talks 127.0.0.1:18765 only.
-  buddyctl say "hi Erin" [--anim wave] [--no-speak]
+  buddyctl say "hi the product owner" [--anim wave] [--no-speak]
   buddyctl animate dance | buddyctl emote love | buddyctl move --perch floor
   buddyctl state | buddyctl animations | buddyctl inbox | buddyctl health
 
@@ -58,6 +58,10 @@ Invent an animation on the fly (keyframe DSL, docs/ANIMATION-DSL.md):
   # GUARANTEE: check is a small read-only whitelist. No shell, no writes,
   # deletes, kills or settings changes. Audit off by default, memory only.
 """
+# ------------------------------------------------------------
+# Purpose: Cargo Toys-Build Break support tooling.
+# UI links: supports the companion overlay in qml/Main.qml through the localhost API in cpp/main.cpp.
+
 import json, os, sys, urllib.request, urllib.error, pathlib
 for _p in (pathlib.Path(__file__).parent, pathlib.Path("/usr/lib/desktop-buddy"),
            pathlib.Path("/usr/share/desktop-buddy/src/tools")):
@@ -75,6 +79,8 @@ TARGETS = ["left","right","center","dock","dock-top","floor","trash",
            "text","random","cursor"]
 STEP_TYPES = ["say","animate","emote","antic","walkTo","moveTo","runTo",
               "follow","patrol","wait","weather","joke","fact","face","jump","stop"]
+# Validates the target.
+# UI: snapshot game overlay.
 def validate_target(t):
     t = (t or "").strip().lower()
     if t not in TARGETS:
@@ -102,6 +108,8 @@ def validate_script(data):
         if "name" in data: body["name"] = str(data["name"])[:60]
         if "replace" in data: body["replace"] = bool(data["replace"])
     return body
+# Parses the walk.
+# UI: character overlay canvas.
 def parse_walk(rest, run=False):
     body = {"action": "runTo" if run or "--run" in rest else "walkTo"}
     args = [a for a in rest if not a.startswith("--")]
@@ -116,6 +124,8 @@ def parse_walk(rest, run=False):
     else:
         raise SystemExit("usage: buddyctl walk-to <target>|<x> [y] [--run]")
     return body
+# Validates the check.
+# UI: companion API state shown in the right-click panel.
 def validate_check(kind):
     k = (kind or "").strip().lower()
     if k not in CHECKS:
@@ -133,6 +143,8 @@ ALIASES = {"machinegun":"machine-gun","machine gun":"machine-gun",
            "termites":"termite-swarm","termite":"termite-swarm",
            "magic cleaning wand":"magic-wand",
            "cleaning wand":"magic-wand","magic wand":"magic-wand"}
+# Normalises the weapon.
+# UI: destruction playground overlay.
 def normalize_weapon(name):
     n = (name or "").strip().lower().replace("_","-")
     n = ALIASES.get(n, ALIASES.get(n.replace("-"," "), n))
@@ -140,9 +152,11 @@ def normalize_weapon(name):
         raise SystemExit(f"unknown weapon {name!r}; weapons: {', '.join(WEAPONS)}")
     return n
 BASE = os.environ.get("BUDDY_URL", "http://127.0.0.1:18765")
+# Returns the token.
 def token():
     p = pathlib.Path(os.environ.get("XDG_CONFIG_HOME", pathlib.Path.home()/".config"))/"desktop-buddy"/"token"
     return p.read_text().strip() if p.exists() else ""
+# Sends a request to the peer and returns the response.
 def call(method, path, body=None):
     req = urllib.request.Request(BASE+path, method=method,
         data=json.dumps(body).encode() if body is not None else None,
@@ -155,19 +169,25 @@ def call(method, path, body=None):
         except Exception: detail = {}
         raise SystemExit(f"buddy API {e.code}: {detail.get('error', e.reason)}"
                          + ("; ".join([""]+detail.get("errors",[])) if detail.get("errors") else ""))
+# Validates the animation.
+# UI: character overlay canvas.
 def validate_animation(name):
     # Built-ins checked locally; custom names are checked by the buddy
     # (it knows what is saved in the pack), so only shape-check those here.
     if name in ANIMATIONS or animdsl.NAME_RE.match(name or ""): return name
     raise SystemExit(f"unknown animation {name!r}; built-ins: {', '.join(ANIMATIONS)}")
+# Loads the defn.
 def load_defn(arg):
     raw = sys.stdin.read() if arg == "-" else pathlib.Path(arg).read_text()
     try: return json.loads(raw)
     except json.JSONDecodeError as e: raise SystemExit(f"not valid JSON: {e}")
+# Returns the checked defn.
+# UI: companion API state shown in the right-click panel.
 def checked_defn(arg):
     defn, errs = animdsl.validate(load_defn(arg))
     if errs: raise SystemExit("invalid animation:\n  " + "\n  ".join(errs))
     return defn
+# Program entry point: parses arguments and runs the application.
 def main(argv):
     if not argv: print(__doc__); return 2
     cmd, rest = argv[0], argv[1:]

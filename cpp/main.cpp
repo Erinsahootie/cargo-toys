@@ -1,10 +1,16 @@
 // Cargo Toys-Build Break — Qt6 host: transparent overlay window, local control
-// API (Angel / Dr. Useful hook-in), voice (TTS/STT, local only), settings.
-// Copyright (C) 2026 Erin and contributors
+// API (the companion agents hook-in), voice (TTS/STT, local only), settings.
+// Copyright (C) 2026 Swirlbase Software and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Security: control API binds 127.0.0.1 ONLY and requires a bearer token
 // generated into ~/.config/desktop-buddy/token (0600). Never expose it.
+
+// ------------------------------------------------------------
+// Purpose: Qt host — overlay window, settings storage, voice input and
+// output, the localhost companion API, and desktop queries.
+// UI links: exposes the Buddy context property to qml/Main.qml; the
+// right-click panel and settings section call these methods.
 
 #include <QApplication>
 #include <QClipboard>
@@ -68,12 +74,15 @@
 static const char *VERSION = "0.34.0";
 static const int API_PORT = 18765;
 
+// Returns the configuration directory.
+// UI: settings section of the right-click panel.
 static QString configDir() {
     QString d = qEnvironmentVariable("XDG_CONFIG_HOME",
         QDir::homePath() + "/.config") + "/desktop-buddy";
     QDir().mkpath(d);
     return d;
 }
+// Returns the which.
 static QString which(const QStringList &names) {
     for (const QString &n : names) {
         QString p = QStandardPaths::findExecutable(n);
@@ -100,15 +109,18 @@ Q_DECLARE_METATYPE(QList<PortalShortcut>)
 class BuddyBackend : public QObject {
     Q_OBJECT
 public:
+    // Constructs the companion backend object and wires its signals and state.
+    // UI: character overlay canvas.
     explicit BuddyBackend(QObject *parent = nullptr) : QObject(parent) {
         loadToken();
         loadSettings();
         loadCustomAnimations();
         startApi();
         // Global mic shortcut (portal best-effort; KDE fallback is
-        // written only when Erin clicks Apply in Settings).
+        // written only when the product owner clicks Apply in Settings).
         QTimer::singleShot(600, this, [this]() { registerMicShortcut(false); });
     }
+    // Sets the window.
     void setWindow(QQuickWindow *w) {
         m_window = w;
         // QML timers can send the first input region before the
@@ -123,18 +135,34 @@ public:
 
 signals:
     // command: say/animate/emote/move/state JSON for QML
+    // UI: companion API state shown in the right-click panel.
     void command(const QString &json);
+    // Handles transcript.
+    // UI: talk controls and speech bubble.
     void transcript(const QString &text);
+    // Handles the voice status notification.
+    // UI: talk controls and speech bubble.
     void voiceStatus(const QString &text);
+    // Signal emitted when the listening state changes.
+    // UI: talk controls and speech bubble.
     void listeningChanged(bool listening);
+    // Signal emitted when the shortcut status state changes.
+    // UI: talk controls and speech bubble.
     void shortcutStatusChanged(const QString &status);
+    // Snapshots the ready.
+    // UI: snapshot game overlay.
     void snapshotReady(const QString &json);
 
 public:
+    // Returns the version.
     Q_INVOKABLE QString version() { return VERSION; }
+    // Returns the settings as JSON.
+    // UI: settings section of the right-click panel.
     Q_INVOKABLE QString settingsJson() {
         return QString::fromUtf8(QJsonDocument(m_settings).toJson(QJsonDocument::Compact));
     }
+    // Saves the settings text through the core and reports success.
+    // UI: settings section of the right-click panel.
     Q_INVOKABLE void saveSettings(const QString &json) {
         QJsonObject o = QJsonDocument::fromJson(json.toUtf8()).object();
         QString oldCombo = m_settings.value("micShortcut").toString();
@@ -144,6 +172,8 @@ public:
         if (m_settings.value("micShortcut").toString() != oldCombo)
             registerMicShortcut(false);
     }
+    // Returns the custom animations as JSON.
+    // UI: character overlay canvas.
     Q_INVOKABLE QString customAnimationsJson() {
         QJsonArray a;
         for (auto it = m_custom.begin(); it != m_custom.end(); ++it)
@@ -152,31 +182,41 @@ public:
                 {"description", it.value().value("description").toString()}});
         return QString::fromUtf8(QJsonDocument(a).toJson(QJsonDocument::Compact));
     }
+    // Returns the GPU information.
     Q_INVOKABLE QString gpuInfo() {
         return m_gpuInfo.isEmpty()
             ? QString("GPU: probing… (OpenGL, adapter logged at startup)")
             : "GPU: " + m_gpuInfo;
     }
+    // Logs the render.
     Q_INVOKABLE void logRender(const QString &msg) {
         std::fprintf(stderr, "desktop-buddy: %s\n", qPrintable(msg));
         if (msg.contains("FALLBACK")) m_gpuInfo = "2D FALLBACK — " + msg;
     }
+    // Sets the GPU information.
     void setGpuInfo(const QString &info) { m_gpuInfo = info; }
+    // Returns the API information.
+    // UI: companion API state shown in the right-click panel.
     Q_INVOKABLE QString apiInfo() {
         return QString("http://127.0.0.1:%1  token file: %2/token")
             .arg(API_PORT).arg(configDir());
     }
     // QML feeds live state + an event ring so an AI connector can
     // see where he is / what he is doing and poll what happened.
+    // UI: companion API state shown in the right-click panel.
     Q_INVOKABLE void reportState(const QString &json) {
         QJsonObject o = QJsonDocument::fromJson(json.toUtf8()).object();
         if (!o.isEmpty()) m_state = o;
     }
+    // Reports the event.
+    // UI: companion API state shown in the right-click panel.
     Q_INVOKABLE void reportEvent(const QString &json) {
         QJsonObject o = QJsonDocument::fromJson(json.toUtf8()).object();
         addEvent(o.value("type").toString("event"),
                  o.value("detail").toString(), o);
     }
+    // Adds the event.
+    // UI: companion API state shown in the right-click panel.
     void addEvent(const QString &type, const QString &detail,
                   const QJsonObject &extra = {}) {
         QJsonObject e = extra;
@@ -187,7 +227,7 @@ public:
         while (m_events.size() > 200) m_events.removeFirst();
     }
 
-    // Kokoro-82M (Apache-2.0 weights, kokoro-onnx MIT): Erin's new
+    // Kokoro-82M (Apache-2.0 weights, kokoro-onnx MIT): the product owner's new
     // primary voice software. Much more natural than espeak/piper,
     // CPU-only ONNX, int8 model ~114MB + voices ~28MB, installed by
     // desktop-buddy-install-voice into ~/.local/share/desktop-buddy/.
@@ -197,6 +237,7 @@ public:
             if (QFileInfo(c).isExecutable()) return c;
         return QString();
     }
+    // Returns the kokoro model.
     QString kokoroModel() {
         for (const QString &c : {QDir::homePath() + "/.local/share/desktop-buddy/kokoro/kokoro-v1.0.int8.onnx",
                 QDir::homePath() + "/.local/share/desktop-buddy/kokoro/kokoro-v1.0.onnx",
@@ -204,12 +245,16 @@ public:
             if (QFile::exists(c)) return c;
         return QString();
     }
+    // Returns the kokoro voices.
+    // UI: talk controls and speech bubble.
     QString kokoroVoices() {
         for (const QString &c : {QDir::homePath() + "/.local/share/desktop-buddy/kokoro/voices-v1.0.bin",
                 configDir() + "/kokoro/voices-v1.0.bin"})
             if (QFile::exists(c)) return c;
         return QString();
     }
+    // Returns the kokoro script.
+    // UI: character overlay canvas.
     QString kokoroScript() {
         for (const QString &c : {QString("/usr/lib/desktop-buddy/kokoro_say.py"),
                 QString("/usr/share/desktop-buddy/src/tools/kokoro_say.py"),
@@ -218,12 +263,15 @@ public:
             if (QFile::exists(c)) return c;
         return QString();
     }
+    // Returns whether the natural voice engine is ready.
     bool kokoroReady() {
         return !kokoroPython().isEmpty() && !kokoroModel().isEmpty()
             && !kokoroVoices().isEmpty() && !kokoroScript().isEmpty();
     }
+    // Returns the rhvoice exe.
+    // UI: talk controls and speech bubble.
     QString rhvoiceExe() { return which({"RHVoice-test", "rhvoice-test"}); }
-    // Piper voices auto-discovered (Erin: he sounded awful on the
+    // Piper voices auto-discovered (product direction: he sounded awful on the
     // espeak default). Drop a free .onnx voice in any of these and it
     // is picked up + listed in Settings, no settings.json editing:
     //   ~/.local/share/desktop-buddy/voices/
@@ -270,14 +318,16 @@ public:
             if (QFileInfo(c).isExecutable()) return c;
         return QString();
     }
+    // Copies the text.
     Q_INVOKABLE void copyText(const QString &text) {
         if (QClipboard *cb = QGuiApplication::clipboard()) cb->setText(text);
     }
-    // Pied-style one-click natural voice (Erin): Settings buttons run
+    // Pied-style one-click natural voice (product direction): Settings buttons run
     // desktop-buddy-install-voice in a real terminal so she sees the
     // download progress and the COMPLETED SUCCESS!!! verdict, instead
     // of a silent background download. Mode is allowlisted here —
     // QML can never turn this into an arbitrary command.
+    // UI: talk controls and speech bubble.
     Q_INVOKABLE QString installVoice(const QString &mode) {
         QString arg;
         if (mode == "kokoro") arg = "kokoro";
@@ -311,6 +361,8 @@ public:
             : "Installing natural voice in a terminal window — watch it "
               "finish, then restart me and Test voice.";
     }
+    // Returns the voice choices.
+    // UI: talk controls and speech bubble.
     Q_INVOKABLE QStringList voiceChoices() {
         QStringList out;
         QString kSuffix = kokoroReady() ? "" : " (run desktop-buddy-install-voice)";
@@ -343,6 +395,8 @@ public:
             << "speech-dispatcher:female1";
         return out;
     }
+    // Returns the voice information.
+    // UI: talk controls and speech bubble.
     Q_INVOKABLE QString voiceInfo() {
         QString stt = sttEngine();
         QString rec = which({"pw-record", "arecord", "sox"});
@@ -371,7 +425,7 @@ public:
                  stt.isEmpty() ? "none (install whisper.cpp or vosk)" : stt,
                  rec.isEmpty() ? "none (install pipewire-utils or alsa-utils)" : rec);
     }
-    // Speak locally, natural first. Erin 0.9.2: "even more robotic
+    // Speak locally, natural first. The product owner 0.9.2: "even more robotic
     // and slower" — that tuning (147 wpm, pitch 30, word gap 7,
     // rough m3 variant) was the problem. Now faster + natural pitch:
     // espeak en-us+m1 ~178 wpm, pitch 52, gap 2. Still synthetic;
@@ -399,7 +453,7 @@ public:
             emit voiceStatus("Piper voice not downloaded yet — run desktop-buddy-install-voice piper; using fallback voice");
             want = "auto";
         }
-        // --- Kokoro: primary natural voice (Erin asked for different
+        // --- Kokoro: primary natural voice (the product owner asked for different
         // voice software; espeak robotic, piper install friction) ---
         if ((want == "auto" || want == "kokoro") && kokoroReady()) {
             QString kv = "am_michael";
@@ -471,7 +525,7 @@ public:
             return true;
         }
         // --- espeak-ng fallback: faster, natural pitch, tiny gap.
-        // (0.9.2 slow/low/gappy/rough was worse — Erin said so.) ---
+        // (0.9.2 slow/low/gappy/rough was worse — the product owner said so.) ---
         QString es = which({"espeak-ng", "espeak"});
         if ((want == "auto" || want == "espeak") && !es.isEmpty()) {
             QString v = "en-us+m1";
@@ -501,15 +555,20 @@ public:
         emit voiceStatus("No TTS found: run desktop-buddy-install-voice (Kokoro) in a terminal");
         return false;
     }
-    // Push-to-talk mic (Erin): click him, right-click -> Talk, the
+    // Push-to-talk mic (product direction): click him, right-click -> Talk, the
     // global key combo (Settings, default Ctrl+Alt+M), or buddyctl talk.
     // Hold mode: press starts, release stops (portal Activated/
     // Deactivated). Toggle mode: press starts, press again stops.
     // KDE custom-shortcut fallback only delivers presses, so there a
     // press toggles even in hold mode (auto-stop at micSeconds) —
     // Settings says so honestly. Local STT -> transcript + inbox.
+    // UI: talk controls and speech bubble.
     Q_INVOKABLE bool listening() { return m_listening; }
+    // Listens the requested item.
+    // UI: talk controls and speech bubble.
     Q_INVOKABLE bool listen(int seconds) { return startListening(seconds); }
+    // Starts the listening.
+    // UI: talk controls and speech bubble.
     Q_INVOKABLE bool startListening(int seconds = 0) {
         if (m_listening) return true;
         if (!m_settings.value("micEnabled").toBool(true)) {
@@ -545,6 +604,8 @@ public:
         m_micTimer->start(qBound(1, seconds, 30) * 1000);
         return true;
     }
+    // Stops the listening.
+    // UI: talk controls and speech bubble.
     Q_INVOKABLE bool stopListening() {
         if (!m_listening) return false;
         m_listening = false;
@@ -556,25 +617,33 @@ public:
         transcribe(m_micWav, m_micStt);
         return true;
     }
+    // Toggles the listening.
+    // UI: talk controls and speech bubble.
     Q_INVOKABLE bool toggleListening() {
         return m_listening ? stopListening() : startListening(0);
     }
     // Shortcut press/release from portal, KDE fallback, or in-app keys.
+    // UI: talk controls and speech bubble.
     Q_INVOKABLE void micShortcutPressed() {
         if (m_settings.value("micMode").toString("toggle") == "hold")
             startListening(0);
         else
             toggleListening();
     }
+    // Handles the microphone shortcut released notification.
+    // UI: talk controls and speech bubble.
     Q_INVOKABLE void micShortcutReleased() {
         if (m_settings.value("micMode").toString("toggle") == "hold")
             stopListening();
     }
+    // Returns the shortcut information.
+    // UI: talk controls and speech bubble.
     Q_INVOKABLE QString shortcutInfo() { return m_shortcutStatus; }
     // Register the global combo. Portal first (KDE Wayland); with
     // writeKdeFallback, also write the KDE custom shortcut (desktop
     // action running `buddyctl talk toggle` + kglobalshortcutsrc entry)
     // which works on KDE X11/Wayland but only delivers presses.
+    // UI: talk controls and speech bubble.
     Q_INVOKABLE QString registerMicShortcut(bool writeKdeFallback) {
         QString combo = m_settings.value("micShortcut").toString("Ctrl+Alt+M");
         QStringList notes;
@@ -593,6 +662,8 @@ public:
             m_settings.value("micMode").toString("toggle") + "): " + notes.join("; ") + ".");
         return m_shortcutStatus;
     }
+    // Sets shortcut status.
+    // UI: talk controls and speech bubble.
     void setShortcutStatus(const QString &status) {
         m_shortcutStatus = status;
         std::fprintf(stderr, "desktop-buddy: %s\n", qPrintable(status));
@@ -613,6 +684,8 @@ public:
         }
         return out.join('+');
     }
+    // Registers the portal shortcut.
+    // UI: talk controls and speech bubble.
     bool registerPortalShortcut(const QString &combo) {
 #ifdef HAVE_QT_DBUS
         QDBusConnection bus = QDBusConnection::sessionBus();
@@ -661,6 +734,8 @@ public:
         return false;
 #endif
     }
+    // Writes the KDE shortcut.
+    // UI: talk controls and speech bubble.
     QString writeKdeShortcut(const QString &combo) {
         // Desktop action + kglobalshortcutsrc. Press-only (toggles).
         QString apps = QStandardPaths::writableLocation(QStandardPaths::ApplicationsLocation);
@@ -686,6 +761,7 @@ public:
     }
 public slots:
 #ifdef HAVE_QT_DBUS
+    // Handles the portal session response change or event.
     void onPortalSessionResponse(uint response, const QVariantMap &results) {
         if (response != 0 || !results.contains("session_handle")) {
             setShortcutStatus("Mic shortcut: portal session refused — use Apply global shortcut (KDE fallback) in Settings.");
@@ -709,10 +785,12 @@ public slots:
         setShortcutStatus("Mic shortcut " + m_pendingCombo +
             ": portal bind requested (KDE may ask you to confirm; hold = press/release).");
     }
+    // Handles the portal activated change or event.
     void onPortalActivated(const QDBusObjectPath &, const QString &id,
                            qulonglong, const QVariantMap &) {
         if (id == "mic-talk") micShortcutPressed();
     }
+    // Handles the portal deactivated change or event.
     void onPortalDeactivated(const QDBusObjectPath &, const QString &id,
                              qulonglong, const QVariantMap &) {
         if (id == "mic-talk") micShortcutReleased();
@@ -723,7 +801,8 @@ public:
     // QML caches on true; on false (no window yet) it retries next
     // frame. force=true re-applies even if unchanged -- the
     // compositor can drop the mask on layer-shell show/resize and
-    // a cached-forever mask left Erin with an unclickable buddy.
+    // a cached-forever mask left the product owner with an unclickable buddy.
+    // UI: character placement on the desktop overlay.
     Q_INVOKABLE bool setInputRegion(const QString &json, bool force = false) {
         if (!m_window) { m_lastRegion = json; return false; }
         if (!force && json == m_lastRegion) return true;
@@ -758,10 +837,13 @@ public:
     // centred-dock estimate; ~/Desktop entries give a desktop-grid
     // estimate (KDE icon positions aren't readable portably). If neither
     // is found, QML stages its own prop icon on the dock instead.
+    // UI: desktop snapshot used by games and placement.
     Q_INVOKABLE QString desktopIconsJson(int screenW, int screenH, int dockHeight) {
         return QString::fromUtf8(QJsonDocument(desktopIcons(screenW, screenH, dockHeight))
                                  .toJson(QJsonDocument::Compact));
     }
+    // Returns the desktop icons.
+    // UI: desktop snapshot used by games and placement.
     QJsonObject desktopIcons(int screenW, int screenH, int dockHeight) {
         QJsonArray icons; QJsonObject trash, text;
         auto cfgDir = qEnvironmentVariable("XDG_CONFIG_HOME",
@@ -841,17 +923,22 @@ public:
                 {"label","notes.txt"},{"estimated",true}};
         return QJsonObject{{"icons", icons}, {"trash", trash}, {"text", text}};
     }
+    // Returns the cursor position as JSON.
+    // UI: desktop snapshot used by games and placement.
     Q_INVOKABLE QString cursorPosJson() {
         QPoint p = QCursor::pos();
         return QString("{\"x\":%1,\"y\":%2}").arg(p.x()).arg(p.y());
     }
+    // Quits the companion.
+    // UI: character overlay canvas.
     Q_INVOKABLE void quitBuddy() { QCoreApplication::quit(); }
-    // Desktop Carnage snapshot (Erin): ONLY called after she accepts
+    // Desktop Carnage snapshot (product direction): ONLY called after she accepts
     // the invite / clicks Play. Permission-safe: tries the desktop's
     // own screenshot tools (KDE spectacle first; the compositor may
     // ask/deny), no shell, file stays local 0600 in config dir, is
     // deleted on exit/repair-close, and is never served by the API
     // or bridge. Denied/no tool -> clearly-labelled FAKE desktop.
+    // UI: snapshot game overlay.
     Q_INVOKABLE bool captureDesktopSnapshot() {
         if (m_snapshotProc) return false;
         m_snapshotPath = configDir() + "/carnage-snapshot.png";
@@ -859,10 +946,14 @@ public:
         tryCaptureTool(0);
         return true;
     }
+    // Clears the desktop snapshot.
+    // UI: snapshot game overlay.
     Q_INVOKABLE void clearDesktopSnapshot() {
         if (!m_snapshotPath.isEmpty()) QFile::remove(m_snapshotPath);
         QFile::remove(configDir() + "/carnage-snapshot.png");
     }
+    // Tries the capture tool.
+    // UI: desktop snapshot used by games and placement.
     void tryCaptureTool(int idx) {
         struct Tool { QString prog; QStringList args; };
         const QString path = m_snapshotPath;
@@ -900,6 +991,8 @@ public:
         proc->start(exe, tools[idx].args);
         QTimer::singleShot(12000, proc, [proc]() { if (proc->state() != QProcess::NotRunning) proc->kill(); });
     }
+    // Handles fake snapshot.
+    // UI: snapshot game overlay.
     void fakeSnapshot(const QString &why) {
         QScreen *scr = QGuiApplication::primaryScreen();
         QSize sz = scr ? scr->size() : QSize(1920, 1080);
@@ -921,6 +1014,8 @@ public:
             QFileDevice::ReadOwner | QFileDevice::WriteOwner);
         emitSnapshot(true, "fake-fallback", sz);
     }
+    // Emits the snapshot.
+    // UI: snapshot game overlay.
     void emitSnapshot(bool ok, const QString &source, QSize sz) {
         QJsonObject o{{"ok", ok}, {"source", source},
             {"url", QUrl::fromLocalFile(m_snapshotPath).toString()},
@@ -931,9 +1026,9 @@ public:
             QJsonDocument(o).toJson(QJsonDocument::Compact)));
     }
 
-    // ---- Small read-only check CLI for Angel/Dr (Erin) ----
+    // ---- Small read-only check CLI for the companion agents (product direction) ----
     // Whitelist only: desktop|system|performance|gpu|memory|cpu|disk|
-    // battery|network|processes. GUARANTEE (Erin): small non-damaging
+    // battery|network|processes. GUARANTEE (product direction): small non-damaging
     // subset only — NO writes, deletes, kills, settings changes, or
     // shell. This path only reads /proc, /sys and Qt info. The optional
     // audit log is OFF by default and in-memory only (never a file),
@@ -947,9 +1042,13 @@ public:
             "memory","cpu","disk","battery","network","processes"};
         return k;
     }
+    // Checks the JSON.
+    // UI: companion API state shown in the right-click panel.
     Q_INVOKABLE QString checkJson(const QString &kind) {
         return QString::fromUtf8(QJsonDocument(check(kind)).toJson(QJsonDocument::Compact));
     }
+    // Speaks the check.
+    // UI: companion API state shown in the right-click panel.
     Q_INVOKABLE QString speakCheck(const QString &kind) {
         QJsonObject r = check(kind);
         auditCheck(kind, r.value("ok").toBool());
@@ -962,12 +1061,16 @@ public:
         speak(text);
         return text;
     }
+    // Audits the check.
+    // UI: companion API state shown in the right-click panel.
     void auditCheck(const QString &kind, bool ok) {
         if (!m_settings.value("checkAuditEnabled").toBool(false)) return; // off default
         m_checkAudit.append(QJsonObject{{"at",QDateTime::currentDateTimeUtc().toString(Qt::ISODate)},
                                         {"kind",kind},{"ok",ok}});
         while (m_checkAudit.size() > 50) m_checkAudit.removeFirst(); // memory only
     }
+    // Checks the requested item.
+    // UI: companion API state shown in the right-click panel.
     QJsonObject check(const QString &kindIn) {
         QString kind = kindIn.trimmed().toLower();
         if (!m_settings.value("checksEnabled").toBool(true))
@@ -1185,6 +1288,7 @@ public:
     }
 
 private:
+    // Returns the tts engine.
     QString ttsEngine() {
         if (kokoroReady()) return "kokoro (natural, Apache-2.0)";
         if (!piperExe().isEmpty() && !piperModels().isEmpty())
@@ -1195,6 +1299,7 @@ private:
         if (!which({"espeak"}).isEmpty()) return "espeak (robotic fallback)";
         return QString();
     }
+    // Returns the stt engine.
     QString sttEngine() {
         if (!which({"whisper-cli", "whisper-cpp", "main"}).isEmpty() &&
             !m_settings.value("whisperModel").toString().isEmpty()) return "whisper.cpp";
@@ -1218,10 +1323,14 @@ private:
             "dig-hole","chase-butterfly","catch-fish","picnic","campfire","stargaze","snowball-fight","skateboard","pogo-stick","hula-hoop","jump-rope","lift-weights","yoga","meditate","paint-screen","play-guitar","drum-solo","dj-scratch","magic-trick","juggle","tightrope","trampoline","rocket-ride","treasure-hunt","plant-flower","water-plants","rake-leaves","fix-dock","polish-icons","honey-pot","bee-chase","squirrel-chase","bird-watch","selfie","karaoke","tell-joke","roll-in-grass","sniff-flowers","nap-under-tree","scratch-back","watch-tv","itch-back","sing-bear-necessities","sit-taskbar","corner-lounge","walk-perimeter","chase-laser-dot","roll-in-snow","dig-snow-den","sniff-pizza","chase-tail","shake-water-off","splash-puddle","stalk-desktop-mouse","pounce-leaf","zoomies","bury-bone","track-footprints","bake-cookies","build-snowman","fly-kite","ride-bicycle","surf-wave","bowl-strike","golf-putt","shadow-box","breakdance","moonwalk-dance","do-laundry","vacuum-dock","code-review","debug-code","chess-move","read-comic","play-piano","play-violin","conduct-orchestra","photo-booth","wrap-present","build-rocket","tell-fact","fortune-cookie","christmas","git-push","git-pull","git-merge","git-branch","paper-roll","paper-airplane","origami-dove","origami-mantis","origami-showcase"};
         return a;
     }
+    // Returns the animation directory.
+    // UI: character overlay canvas.
     QString animDir(const QString &character) {
         QString d = configDir() + "/characters/" + character + "/animations";
         QDir().mkpath(d); return d;
     }
+    // Loads custom animations.
+    // UI: character overlay canvas.
     void loadCustomAnimations() {
         // Pack examples shipped with the deb + user overlay (overlay wins).
         QStringList roots = {QCoreApplication::applicationDirPath() + "/../share/desktop-buddy/characters",
@@ -1243,6 +1352,8 @@ private:
             }
         }
     }
+    // Saves the custom animation.
+    // UI: settings section of the right-click panel.
     bool saveCustomAnimation(const QJsonObject &def) {
         QString ch = def.value("character").toString();
         if (ch.isEmpty()) ch = m_settings.value("character").toString("desk-trio");
@@ -1252,6 +1363,8 @@ private:
         f.write(QJsonDocument(out).toJson(QJsonDocument::Indented));
         return f.commit();
     }
+    // Validates the animation.
+    // UI: character overlay canvas.
     QJsonObject validateAnimation(const QJsonObject &def, QStringList &errs) {
         static const QRegularExpression nameRe("^[a-z][a-z0-9-]{1,40}$");
         static const QStringList easings = {"linear","easeIn","easeOut","easeInOut","bounce","elastic","step"};
@@ -1384,11 +1497,14 @@ private:
             {"duration", dur}, {"loop", loop.isUndefined() ? QJsonValue(false) : loop},
             {"keyframes", outKfs}};
     }
+    // Plays the custom.
+    // UI: character overlay canvas.
     void playCustom(const QJsonObject &def) {
         QJsonObject cmd{{"type", "custom-animation"}, {"animation", def.value("name")},
                         {"definition", def}};
         emit command(QString::fromUtf8(QJsonDocument(cmd).toJson(QJsonDocument::Compact)));
     }
+    // Transcribes the requested item.
     void transcribe(const QString &wav, const QString &stt) {
         emit voiceStatus("Transcribing…");
         auto *p = new QProcess(this);
@@ -1423,9 +1539,11 @@ private:
                                           "--output_format", "txt", "--output_dir", QDir::tempPath()});
         }
     }
+    // Stops process.
     void stopProc(QProcess *&p) {
         if (p) { p->terminate(); if (!p->waitForFinished(300)) p->kill(); p->deleteLater(); p = nullptr; }
     }
+    // Loads the token.
     void loadToken() {
         QString path = configDir() + "/token";
         QFile f(path);
@@ -1440,6 +1558,8 @@ private:
             }
         }
     }
+    // Loads settings.
+    // UI: settings section of the right-click panel.
     void loadSettings() {
         m_settings = QJsonObject{
             {"character", "desk-trio"}, {"perch", "dock-top"}, {"dockHeight", 92},
@@ -1462,7 +1582,7 @@ private:
             QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
             for (auto it = o.begin(); it != o.end(); ++it) m_settings[it.key()] = it.value();
         }
-        // Migrate the 0.9.2 slow/robotic presets Erin rejected, and a
+        // Migrate the 0.9.2 slow/robotic presets the product owner rejected, and a
         // saved rough-m3 pick, to the faster natural defaults.
         double r = m_settings.value("voiceRate").toDouble(1.08);
         int p = m_settings.value("voicePitch").toInt(2);
@@ -1474,12 +1594,14 @@ private:
         }
         if (m_settings.value("ttsVoice").toString().startsWith("espeak:en+m3"))
             m_settings["ttsVoice"] = "kokoro:am_michael (natural)";
-        // Erin asked for different voice software: empty/espeak-default
+        // the product owner asked for different voice software: empty/espeak-default
         // picks move to Kokoro (falls back gracefully until installed).
         QString tv = m_settings.value("ttsVoice").toString();
         if (tv.isEmpty() || tv.startsWith("espeak:en-us+m1"))
             m_settings["ttsVoice"] = "kokoro:am_michael (natural)";
     }
+    // Starts the API.
+    // UI: companion API state shown in the right-click panel.
     void startApi() {
         m_server = new QTcpServer(this);
         connect(m_server, &QTcpServer::newConnection, this, [this]() {
@@ -1493,6 +1615,7 @@ private:
             std::fprintf(stderr, "desktop-buddy: hook-in API http://127.0.0.1:%d (token in %s/token)\n",
                          API_PORT, qPrintable(configDir()));
     }
+    // Replies the requested item.
     void reply(QTcpSocket *s, int code, const QJsonObject &o) {
         QByteArray body = QJsonDocument(o).toJson(QJsonDocument::Compact);
         QByteArray head = QString("HTTP/1.1 %1\r\nContent-Type: application/json\r\n"
@@ -1609,6 +1732,7 @@ private:
         numField("seconds", 0.1, 120);
         return errs.isEmpty();
     }
+    // Handles the requested item.
     void handle(QTcpSocket *s) {
         QByteArray data = s->readAll();
         // Wait for full body if Content-Length not yet satisfied.
@@ -1953,7 +2077,7 @@ private:
         }
 
         if (method == "POST" && path == "/voice-file") {
-            // Dr's actual voice: bridge downloads a clip into
+            // the companion agent's actual voice: bridge downloads a clip into
             // configDir/voice-inbox and asks us to play it. Localhost +
             // token (above), path must stay inside that inbox, audio
             // extensions + size cap only. Never a URL, never shell.
@@ -2019,6 +2143,7 @@ private:
     QString m_gpuInfo;
 };
 
+// Program entry point: parses arguments and runs the application.
 int main(int argc, char *argv[]) {
     bool checkQml = false, noLayerShell = false, force2d = false;
     for (int i = 1; i < argc; ++i) {
@@ -2035,7 +2160,7 @@ int main(int argc, char *argv[]) {
         }
     }
     if (checkQml) { qputenv("QSG_RHI_BACKEND", "software"); qputenv("QT_QUICK_BACKEND", "software"); }
-    else { // GPU always (Erin's rule), software only loud fallback
+    else { // GPU always (the product owner's rule), software only loud fallback
         qputenv("QSG_RHI_BACKEND", "opengl"); qunsetenv("QT_QUICK_BACKEND");
         QQuickWindow::setGraphicsApi(QSGRendererInterface::OpenGL);
         QSurfaceFormat fmt = QSurfaceFormat::defaultFormat();
@@ -2043,13 +2168,14 @@ int main(int argc, char *argv[]) {
         fmt.setAlphaBufferSize(8);
         QSurfaceFormat::setDefaultFormat(fmt);
     }
+    // Returns the app.
     QApplication app(argc, argv);
     QCoreApplication::setOrganizationName("BrightCool");
     QCoreApplication::setApplicationName("desktop-buddy"); // compat: settings path
     QCoreApplication::setApplicationDisplayName("Cargo Toys-Build Break");
     BuddyBackend backend;
     QQmlApplicationEngine engine;
-    engine.addImportPath(":/"); // Erin's dock fix, same here
+    engine.addImportPath(":/"); // the product owner's dock fix, same here
     engine.rootContext()->setContextProperty("Buddy", &backend);
     engine.load(QUrl("qrc:/buddy/Main.qml"));
     if (engine.rootObjects().isEmpty()) {
@@ -2072,7 +2198,7 @@ int main(int argc, char *argv[]) {
         std::fprintf(stderr, "desktop-buddy: LOUD FALLBACK: --2d given, 2D canvas trio (no 3D GPU)\n");
     }
     // Log the real GPU adapter by name once the scene graph is up
-    // (Erin's rule: hardware GPU, software only as loud fallback).
+    // (the product owner's rule: hardware GPU, software only as loud fallback).
     QObject::connect(window, &QQuickWindow::sceneGraphInitialized, window,
                      [window, &backend]() {
         QString api = "unknown";

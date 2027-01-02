@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
+# ------------------------------------------------------------
+# Purpose: build and packaging steps for the product.
+# UI links: none; produces the installed application whose
+# interface is defined by the QML sources in this project.
+
 set -u
 SRC="${BUDDY_SRC:-/usr/share/desktop-buddy/src}"; PREFIX="${BUDDY_PREFIX:-/usr}"
+# Reports a fatal error and exits with a failure status.
 fail() { echo "COMPLETELY FAILED!!! — desktop-buddy build: $1"; exit 1; }
 [ -d "$SRC" ] || fail "source not found at $SRC (reinstall the .deb)"
 missing=""; for t in cmake g++; do command -v "$t" >/dev/null || missing="$missing $t"; done

@@ -1,22 +1,27 @@
+// ------------------------------------------------------------
+// Purpose: 3D character rig for the paperclip, paper, and pencil set.
+// UI links: loaded by the character area in qml/Main.qml; pose values
+// arrive from the root window animation state.
+
 // Cargo Toys-Build Break 3D — Crate (default), Paperclip, Paper & Pencil (true GPU).
-// Copyright (C) 2026 Erin and contributors
+// Copyright (C) 2026 Swirlbase Software and contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Erin 2026-12-26: "a paperclip a sheet of paper and a pencil
+// product direction (2026-12-26): "a paperclip a sheet of paper and a pencil
 // cartoon (with eyes, eyebrows, mouths, stick figure arms and legs
 // for the pencil, have the paperclip jump, bow) but 3d rendered
 // give them shadows or something. remove all other characters"
-// Erin 2026-12-26: "give the paper clip stick figure arms and
+// product direction (2026-12-26): "give the paper clip stick figure arms and
 // legs as well" — same stick limbs as the pencil, driven by the
 // shared pose (wave/jump/dance arms up, walk legs swing, bow).
-// Erin 2026-12-26: "no eyes arms legs or mouth or eyebrows when
+// product direction (2026-12-26): "no eyes arms legs or mouth or eyebrows when
 // while folding or flying around" (reference photos: classic
 // long-nosed dart + complex blue origami jet) - while Paper is
 // folding/rolling/flying/origami he is plain paper: NO face
 // (eyes/brows/mouth/cheeks), NO stick arms, NO stick legs, in
 // every transformed shape too. Face/limbs return only when he is
 // a flat sheet again. Airplane = classic dart; showcase adds jet.
-// Erin 2026-12-26: "do very small stubby stick figure legs for
+// product direction (2026-12-26): "do very small stubby stick figure legs for
 // the paper he can have normal length stick figure arms but when
 // hes folding or rolling or turning into anything dont show the
 // arms in those animations" — paper arms hide for the whole
@@ -38,7 +43,7 @@ Item {
     property string seqPhase: ""
     property real seqT: 0
     property int facing: 1
-    // Erin: one at a time by default; showAll (Trio) only from
+    // product direction: one at a time by default; showAll (Trio) only from
     // Settings. Solo character is centred (x 0), trio spreads out.
     property bool showAll: false
     property string soloCharacter: "crate"
@@ -46,7 +51,10 @@ Item {
     readonly property bool showClip: showAll || soloCharacter === "paperclip"
     readonly property bool showPaper: showAll || soloCharacter === "paper"
     readonly property bool showPencil: showAll || soloCharacter === "pencil"
+    // Returns the degrees.
     function deg(r) { return (r || 0) * 180 / Math.PI }
+    // Returns the pose value.
+    // UI: character overlay canvas.
     function poseVal(part, field, dflt) {
         return (pose && pose[part] && pose[part][field] !== undefined)
                ? pose[part][field] : dflt
@@ -66,7 +74,7 @@ Item {
           ? Math.pow(Math.max(0, Math.sin(animT * 0.9)), 18) * 20
           : view.paperMode !== "" ? Math.abs(Math.sin(animT * 5)) * 26
           : 0
-    // Erin 2026-12-29: bow = BEND forward, for ALL characters.
+    // product direction (2026-12-29): bow = BEND forward, for ALL characters.
     // Not a rigid whole-body tilt: legs/lower body stay upright,
     // the body flexes at the waist (mid) and flexes further in
     // the upper body (top), so the top curls toward the viewer.
@@ -76,10 +84,12 @@ Item {
     readonly property real bowBendTop: clipBow * 0.65
     readonly property real bob: Math.sin(animT * 2.2) * 2
 
-    // ---- Paper tricks (Erin 2026-12-26): the sheet rolls up and
+    // ---- Paper tricks (product direction (2026-12-26)): the sheet rolls up and
     // unrolls, folds into a paper airplane and flies around, and
     // origami-folds itself into dove / mantis / crane / frog / boat.
+    // UI: character placement on the desktop overlay.
     function clamp01(x) { return Math.max(0, Math.min(1, x)) }
+    // Returns a smoothed value for the given progress.
     function smooth(x) { x = clamp01(x); return x * x * (3 - 2 * x) }
     readonly property string paperMode:
         seqPhase === "action" && (seq === "paper-roll"
@@ -128,7 +138,7 @@ Item {
             : origamiKind === "boat"
               ? Math.sin(animT * 2.4) * 7 * origamiAmt : 0
 
-    // ---- generic opaque cartoon parts (explicitly opaque: Erin
+    // ---- generic opaque cartoon parts (explicitly opaque: the product owner
     // had see-through parts before; only contact shadows blend) ----
     component Ball: Model {
         property color col: "#ffffff"
@@ -380,7 +390,7 @@ Item {
             }
 
             // ---------- SHEET OF PAPER (centre): rolls, flies,
-            // origami-folds (Erin 2026-12-26) ----------------------
+            // origami-folds (product direction (2026-12-26)) ----------------------
             Node {
                 visible: view.showPaper
                 x: view.paperFlyX; z: -4 + view.flyAmt * 26
@@ -487,9 +497,9 @@ Item {
                                              0.04, 0.1 + view.rollAmt * 0.24) }
                     Box3 { col: "#f2a9a9"; rough: 0.9; y: 14 + view.rollAmt * 12; z: 18
                            scale: Qt.vector3d(0.9, 0.03, 0.02) } // margin stripe
-                    // plain scroll: no face while rolled (Erin)
+                    // plain scroll: no face while rolled (product direction)
                 }
-                // --- paper airplane: CLASSIC DART (Erin reference
+                // --- paper airplane: CLASSIC DART (the product owner reference
                 // photo) - long sharp nose, two long swept delta
                 // wings meeting at the nose, squared trailing
                 // edges, deep central keel/fold underneath.
@@ -557,7 +567,7 @@ Item {
                             eulerRotation.z: 180
                             scale: Qt.vector3d(0.42, 0.42, 0.3) } // triangle head
                     // plain origami: no eyes, no stick arms/legs
-                    // while folded (Erin) - shape + antennae only
+                    // while folded (product direction) - shape + antennae only
                     Box3 { col: "#66bb6a"; rough: 0.8; x: 30; y: 30; z: -6
                            eulerRotation.z: 48
                            scale: Qt.vector3d(0.6, 0.16, 0.24) } // folded wing case
@@ -626,7 +636,7 @@ Item {
                     Cyl { col: "#b9d2f2"; y: 30
                           scale: Qt.vector3d(0.035, 0.72, 0.035) } // mast line
                 }
-                // --- origami jet: COMPLEX fighter variant (Erin
+                // --- origami jet: COMPLEX fighter variant (the product owner
                 // reference photo, blue) - long pointed nose,
                 // swept delta wings, canards, twin tail fins,
                 // plain paper, no face/limbs, flies the circle ---

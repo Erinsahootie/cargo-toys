@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cargo Toys-Build Break animation DSL: validate connector-invented animations.
 
-Data only — no code, no eval. Angel/Dr. Useful invent a keyframe sequence
+Data only — no code, no eval. The companion agents invent a keyframe sequence
 as JSON; the buddy validates it here (buddyctl, before sending) and again
 in the C++ host (authoritative), plays it immediately, and saves it into
 the character pack overlay (~/.config/desktop-buddy/characters/<id>/
@@ -9,6 +9,10 @@ animations/<name>.json) so it persists and can be replayed by name.
 
 SPDX-License-Identifier: GPL-3.0-or-later
 """
+# ------------------------------------------------------------
+# Purpose: Cargo Toys-Build Break support tooling.
+# UI links: supports the companion overlay in qml/Main.qml through the localhost API in cpp/main.cpp.
+
 import copy, math, re
 
 BUILTIN = ["idle","walk","run","wave","think","type","sleep","jump","dance","point",
@@ -71,6 +75,7 @@ NAME_RE = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
 CHAR_RE = re.compile(r"^[a-z][a-z0-9-]{1,40}$")
 MAX_KEYFRAMES, MAX_SAY, MAX_EMOTE = 64, 280, 8
 
+# Returns the num.
 def _num(v): return isinstance(v,(int,float)) and not isinstance(v,bool) and math.isfinite(v)
 
 def validate(defn):
@@ -177,6 +182,7 @@ def validate(defn):
     return {"name": name, "description": desc, "character": char, "author": author,
             "duration": float(dur), "loop": loop, "keyframes": out_kfs}, []
 
+# Eases the value.
 def ease_value(name, x):
     x = max(0.0, min(1.0, x))
     if name == "linear": return x
@@ -205,6 +211,7 @@ def sample(defn, t):
             if a["t"] <= t <= b["t"]:
                 seg = (a,b); frac = ease_value(b["ease"], (t-a["t"])/max(1e-9,b["t"]-a["t"])); break
     a,b = seg
+    # Returns the field.
     def field(kf, part, f, default):
         v = kf["pose"].get(part, {})
         if _num(v): v = {"rotate": v}
@@ -215,6 +222,7 @@ def sample(defn, t):
             vb = field(b, part, f, va)
             pose[part][f] = va + (vb-va)*frac
     for part in ("mouth","eyes"):
+        # Shapes the of.
         def shape_of(kf):
             v = kf["pose"].get(part, {})
             return v.get("shape") if isinstance(v, dict) else v

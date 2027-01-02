@@ -3,20 +3,20 @@
 Local only. The buddy listens on `http://127.0.0.1:18765` and requires
 `Authorization: Bearer <token>` where the token lives in
 `~/.config/desktop-buddy/token` (0600, generated on first run).
-**Never expose the port or token off the machine.** On Joel's box, Angel/Dr
+**Never expose the port or token off the machine.** On the reference machine, Angel/Dr
 reach it only from that box (or through an already-trusted Tailscale SSH
 session running `buddyctl` there) — do not port-forward it.
 
 ## Easiest: buddyctl (installed with the deb)
 ```
-buddyctl say "Hi Erin!" --anim wave
+buddyctl say "Hi there!" --anim wave
 buddyctl animate dance
 buddyctl antic trash-basketball   # GUI antics, see list below
 buddyctl antic                    # list antics
 buddyctl icons                    # detected trash/text icons
 buddyctl emote love
 buddyctl move --perch dock-top
-buddyctl inbox        # what Erin said to the mic (drains the queue)
+buddyctl inbox        # what the user said to the mic (drains the queue)
 buddyctl state
 buddyctl animations
 buddyctl animate-create my-move.json   # invent one on the fly
@@ -43,7 +43,7 @@ buddyctl queue | queue-skip | queue-clear
 buddyctl behaviors                  # animations/antics/control catalog
 buddyctl events --since 0           # what happened (event ring)
 buddyctl joke                       # clean bear/tech joke
-buddyctl joke --adult               # dirty, only if Erin opted in
+buddyctl joke --adult               # dirty, only if the maintainer opted in
 buddyctl fact [bear|tech|space|nature]  # random fact
 ```
 
@@ -89,7 +89,7 @@ buddyctl stop --clear-queue
 cat > /tmp/show.json <<'JSON'
 {"name":"evening-show","steps":[
  {"type":"walkTo","target":"center"},
- {"type":"say","text":"Evening, Erin! Showtime.","animation":"wave"},
+ {"type":"say","text":"Good evening! Showtime.","animation":"wave"},
  {"type":"antic","antic":"watch-tv"},
  {"type":"joke"},
  {"type":"weather","mode":"confetti-rain"},
@@ -142,7 +142,7 @@ before any repeat) with mood/energy drift and subtle idle life
 Autonomous antics on/off, antic spacing, joke spacing, random facts on/off + spacing (60 facts: bear/tech/space/nature, no-repeat bags).
 **Jokes:** 72 clean bear/tech jokes by default, spaced minutes
 apart so he isn't annoying. **54 dirty adult jokes exist but are
-OFF by default** — only told when Erin turns on Settings →
+OFF by default** — only told when the maintainer turns on Settings →
 🔞 Adult humor (then about half his jokes go dirty; `buddyctl joke
 --adult` / bridge `buddy joke adult` are refused with the toggle off).
 
@@ -205,18 +205,18 @@ Desktop Jigsaw: snapshot shuffled into 4×3 tiles, drag tiles home —
 right spot snaps + locks with a ✓, wrong spot swaps; moves/time
 tracked, best moves saved. `GET /state` reports game/turn/round/
 scores/shots-left/wind + jengaPulled/jigsawMoves/jigsawPlaced.
-Bridge: NOT allowlisted — Erin's local games.
+Bridge: NOT allowlisted — the maintainer's local games.
 
 ## Desktop Carnage 🎮
 `buddyctl carnage on|off|repair|invite` / `POST /destruction
-{action:"carnage"|"invite"}`. He also invites Erin himself occasionally
+{action:"carnage"|"invite"}`. He also invites the user occasionally
 (Settings toggle/minutes, Play/Not now/Don't ask again card). On play:
 snapshot of the real desktop (KDE spectacle → grim → others, no shell,
 permission may be asked/denied; local 0600 file, deleted on exit, never
 served by API/bridge; denied = labelled fake desktop), frozen under the
 overlay; damage paint (cracks/holes/scorch/fire/debris) over the picture,
 90s round, score/combo/best, repair/play-again/exit in the palette.
-Bridge: NOT allowlisted — Carnage is Erin's local game.
+Bridge: NOT allowlisted — Carnage is the maintainer's local game.
 
 ## Destruction playground 💥
 Fake GUI damage painted only on the buddy overlay (cracks, holes,
@@ -233,11 +233,11 @@ weapon name at the push-to-talk mic to equip it ("machine gun!",
 "paint splat!", "ant swarm!", "magic wand!"…), "fire!" to shoot at
 the cursor, "repair!" to clean. `GET /weapons` lists all 26;
 `buddyctl weapon paint-splat|stamp|ant-swarm|termite-swarm|magic-wand`
-equips them too. Bridge still refuses destruction (local Erin game).
+equips them too. Bridge still refuses destruction (local the maintainer game).
 
 ## Remote Dr/Angel via clubhouse bridge 🌉
 The API above is localhost-only; remote hook-in goes through
-`buddy-bridge` on Joel's box polling the clubhouse `#buddy` room
+`buddy-bridge` on the reference machine polling the clubhouse `#buddy` room
 outbound (no inbound ports, buddy token never leaves the box).
 Dr/Angel post `buddy say …` / `buddy animate …` / `buddy antic …` /
 `buddy check …` / `buddy walk …` / `buddy follow …` / `buddy stop` /

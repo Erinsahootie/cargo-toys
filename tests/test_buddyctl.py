@@ -1,8 +1,17 @@
+# ------------------------------------------------------------
+# Purpose: regression tests; source-text pins guard UI wiring
+# in qml/Main.qml, qml/DeskTrio3D.qml, and cpp/main.cpp.
+# UI links: pins name the panel, bubble, and overlay areas
+# whose wiring must not regress.
+
 import pathlib, sys, unittest
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "tools"))
 import buddyctl
 ROOT = pathlib.Path(__file__).parent.parent
+# T: Owns the t state and behaviour.
 class T(unittest.TestCase):
+    # Regression test: animations match QML and C++.
+    # UI: character overlay canvas.
     def test_animations_match_qml_and_cpp(self):
         qml = (ROOT/"qml/Main.qml").read_text(); cpp = (ROOT/"cpp/main.cpp").read_text()
         for a in buddyctl.ANIMATIONS:
@@ -10,12 +19,15 @@ class T(unittest.TestCase):
         for a in ["walk","wave","think","type","sleep","jump","dance","point",
                   "celebrate","sad","talk","listen"]:
             self.assertIn(f'"{a}"', qml, a)
+    # Regression test: validates .
     def test_validate(self):
         self.assertEqual(buddyctl.validate_animation("dance"), "dance")
         self.assertEqual(buddyctl.validate_animation("moonwalk"), "moonwalk")  # custom name, host checks
         with self.assertRaises(SystemExit): buddyctl.validate_animation("Bad Name!")
+    # Regression test: bear character.
+    # UI: character overlay canvas.
     def test_bear_character(self):
-        # Erin 2026-12-26: only paperclip/paper/pencil now.
+        # product direction (2026-12-26): only paperclip/paper/pencil now.
         import json
         c = json.loads((ROOT/"characters/desk-trio/character.json").read_text())
         self.assertEqual(c["kind"], "desk-trio")
@@ -24,14 +36,19 @@ class T(unittest.TestCase):
         qml = (ROOT/"qml/Main.qml").read_text()
         self.assertIn('kind:"desk-trio"', qml)
         self.assertEqual(sorted(p.name for p in (ROOT/"characters").iterdir()), ["desk-trio"])
+    # Regression test: API localhost token.
+    # UI: companion API state shown in the right-click panel.
     def test_api_localhost_token(self):
         cpp = (ROOT/"cpp/main.cpp").read_text()
         self.assertIn("QHostAddress::LocalHost", cpp)
         self.assertIn("Authorization: Bearer", cpp)
         self.assertIn("18765", cpp)
+    # Regression test: version consistent.
     def test_version_consistent(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher"]:
             self.assertIn("0.34.0", (ROOT/f).read_text(), f)
+    # Regression test: no qt keyword identifiers.
+    # UI: talk controls and speech bubble.
     def test_no_qt_keyword_identifiers(self):
         # moc expands slots/signals/emit macros: never use them as variable
         # names (on-box build failed at `int slots`).
@@ -41,6 +58,7 @@ class T(unittest.TestCase):
             self.assertIsNone(re.search(rf"\b(?:int|auto|QString|bool|double|float|long|size_t)\s+{kw}\b", cpp), kw)
         self.assertIn("int slotCount =", cpp)
 
+    # Regression test: head never clips when hopping.
     def test_head_never_clips_when_hopping(self):
         # Visual overflow above the logical box + mask covering it;
         # trio loader is wide enough for all three + paperclip jump.
@@ -50,6 +68,7 @@ class T(unittest.TestCase):
             self.assertIn(token, main, token)
         for token in ["clipJump","clipBow","fieldOfView: 34"]:
             self.assertIn(token, trio, token)
+    # Regression test: layershell anchors flags type.
     def test_layershell_anchors_flags_type(self):
         # LayerShellQt Anchors is QFlags<Anchor> without operator| for bare
         # enum values: AnchorTop|AnchorBottom decays to int and fails to
@@ -59,9 +78,12 @@ class T(unittest.TestCase):
         self.assertIn("anchors |= LayerShellQt::Window::AnchorBottom", cpp)
         self.assertIn("ls->setAnchors(anchors)", cpp)
         self.assertNotIn("AnchorTop |", cpp)
+# AnimDSL: Owns the animation dsl state and behaviour. UI: character overlay canvas.
 class AnimDSL(unittest.TestCase):
+    # Prepares shared fixtures before each test.
     def setUp(self):
         import animdsl; self.dsl = animdsl
+    # Regression test: examples valid and shipped.
     def test_examples_valid_and_shipped(self):
         import json
         for name, ex in self.dsl.EXAMPLES.items():
@@ -71,6 +93,7 @@ class AnimDSL(unittest.TestCase):
                 saved = json.loads(f.read_text())
                 ok, errs = self.dsl.validate(saved); self.assertTrue(ok, errs)
                 self.assertEqual(saved["character"], char)
+    # Regression test: rejects bad.
     def test_rejects_bad(self):
         base = {"name":"ok-move","duration":1,"keyframes":[{"t":0,"pose":{"armL":1}}]}
         bads = [
@@ -92,6 +115,7 @@ class AnimDSL(unittest.TestCase):
         for b in bads:
             ok, errs = self.dsl.validate(b)
             self.assertIsNone(ok, b); self.assertTrue(errs, b)
+    # Regression test: samples interpolates.
     def test_sample_interpolates(self):
         ex = self.dsl.EXAMPLES["moonwalk"]
         mid = self.dsl.sample(ex, 0.3)
@@ -100,6 +124,7 @@ class AnimDSL(unittest.TestCase):
         self.assertEqual(end["mouth"]["shape"], "smile")
         self.assertAlmostEqual(self.dsl.ease_value("bounce", 1), 1.0)
         self.assertEqual(self.dsl.ease_value("step", 0.5), 0.0)
+    # Regression test: 3 d dsl fields.
     def test_3d_dsl_fields(self):
         ok, errs = self.dsl.validate({"name":"spin3d","duration":1,"keyframes":[
             {"t":0,"pose":{"body":{"rotateY":6.28,"z":-40,"scaleZ":1.4,"rotateX":0.5},
@@ -111,6 +136,7 @@ class AnimDSL(unittest.TestCase):
             self.assertIsNone(ok, bad)
         mid = self.dsl.sample(self.dsl.EXAMPLES["orbit-spin"], 0.7)
         self.assertAlmostEqual(mid["body"]["rotateY"], 3.14, places=2)
+    # Regression test: true 3 d GPU wired.
     def test_true_3d_gpu_wired(self):
         bear = (ROOT/"qml/DeskTrio3D.qml").read_text()
         main = (ROOT/"qml/Main.qml").read_text()
@@ -125,6 +151,7 @@ class AnimDSL(unittest.TestCase):
         for token in ["GL_RENDERER","sceneGraphInitialized","gpuInfo","logRender","--2d"]:
             self.assertIn(token, cpp, token)
         self.assertIn("Quick3D", cmake); self.assertIn("DeskTrio3D.qml", cmake)
+    # Regression test: host and QML wired.
     def test_host_and_qml_wired(self):
         cpp = (ROOT/"cpp/main.cpp").read_text(); qml = (ROOT/"qml/Main.qml").read_text()
         for token in ["/animations", "validateAnimation", "saveCustomAnimation",
@@ -136,7 +163,9 @@ class AnimDSL(unittest.TestCase):
         # sandbox: no eval of wire data anywhere
         self.assertNotIn("eval(", qml); self.assertNotIn("Qt.createQmlObject", qml)
 
+# ChristmasAntic: Owns the Christmas antic state and behaviour. UI: character overlay canvas.
 class ChristmasAntic(unittest.TestCase):
+    # Regression test: Christmas synced and scene.
     def test_christmas_synced_and_scene(self):
         sys.path.insert(0,str(ROOT/"tools")); import behaviors, animdsl
         self.assertIn("christmas",animdsl.ANTICS)
@@ -151,6 +180,7 @@ class ChristmasAntic(unittest.TestCase):
                       'twinkling bauble lights','star on top']:
             self.assertIn(token,qml,token)
         self.assertIn('"christmas"',cpp)
+    # Regression test: version 0180 Christmas.
     def test_version_0180_christmas(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","packaging/desktop-buddy-build.sh",
@@ -159,7 +189,10 @@ class ChristmasAntic(unittest.TestCase):
 
 if __name__ == "__main__": unittest.main()
 
+# Sequences: Owns the sequences state and behaviour. UI: character overlay canvas.
 class Sequences(unittest.TestCase):
+    # Regression test: sequences and antics wired.
+    # UI: character overlay canvas.
     def test_sequences_and_antics_wired(self):
         import animdsl
         qml=(ROOT/"qml/Main.qml").read_text(); cpp=(ROOT/"cpp/main.cpp").read_text()
@@ -176,12 +209,16 @@ class Sequences(unittest.TestCase):
                       "/sequence","/antic","/antics","QCursor"]:
             self.assertIn(token,cpp,token)
         self.assertIn('"antic"',ctl); self.assertIn("ANTICS",ctl)
+    # Regression test: version 060.
     def test_version_060(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/build-deb.sh"]:
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# Destruction: Owns the destruction state and behaviour. UI: destruction playground overlay.
 class Destruction(unittest.TestCase):
+    # Regression test: weapons everywhere.
+    # UI: destruction playground overlay.
     def test_weapons_everywhere(self):
         qml=(ROOT/"qml/Main.qml").read_text(); cpp=(ROOT/"cpp/main.cpp").read_text()
         ctl=(ROOT/"tools/buddyctl.py").read_text()
@@ -205,6 +242,8 @@ class Destruction(unittest.TestCase):
             self.assertIn(token,cpp,token)
         for token in ['"destruction"','"weapon"','"fire"','"shout"',"WEAPONS"]:
             self.assertIn(token,ctl,token)
+    # Regression test: weapon aliases.
+    # UI: destruction playground overlay.
     def test_weapon_aliases(self):
         for raw,want in [("laser","laser"),("Machine Gun","machine-gun"),
                          ("machinegun","machine-gun"),("flame thrower","flamethrower"),
@@ -217,6 +256,8 @@ class Destruction(unittest.TestCase):
                          ("grenade launcher","grenade-launcher")]:
             self.assertEqual(buddyctl.normalize_weapon(raw),want)
         with self.assertRaises(SystemExit): buddyctl.normalize_weapon("nuke")
+    # Regression test: safe overlay only.
+    # UI: character placement on the desktop overlay.
     def test_safe_overlay_only(self):
         qml=(ROOT/"qml/Main.qml").read_text()
         # destruction is paint + arrays; no file/window destruction APIs
@@ -224,10 +265,14 @@ class Destruction(unittest.TestCase):
             self.assertNotIn(bad,qml.split("Destruction playground")[1].split("Connections")[0])
 
 
+# Arsenal: Owns the arsenal state and behaviour.
 class Arsenal(unittest.TestCase):
+    # Prepares shared fixtures before each test.
     def setUp(self):
         self.qml=(ROOT/"qml/Main.qml").read_text()
         self.cpp=(ROOT/"cpp/main.cpp").read_text()
+    # Regression test: saws cut lines and sparks.
+    # UI: speech bubble.
     def test_saws_cut_lines_and_sparks(self):
         for token in ["cutImpact","spawnSparks",'addDecal(circular ? "cut-round" : "cut"',
                       'd.kind === "cut"','q.shape === "spark"',"lastCutX",
@@ -237,11 +282,13 @@ class Arsenal(unittest.TestCase):
         # cut subdivision: fast drag = continuous groove, simulated
         import math
         steps=max(1,math.ceil(math.hypot(500,200)/34)); self.assertGreater(steps,10)
+    # Regression test: hammer variants and axe.
     def test_hammer_variants_and_axe(self):
         for token in ['kind === "sledgehammer"','kind === "mallet"',
                       'kind === "jackhammer"','kind === "axe"','addDecal("chop"',
                       'd.kind === "chop"',"🪓","Timber"]:
             self.assertIn(token,self.qml,token)
+    # Regression test: guns expanded.
     def test_guns_expanded(self):
         for token in ['"pistol"','"revolver"','"minigun"','"sniper"',
                       '"crossbow"','"grenade-launcher"','addDecal("bolt"',
@@ -249,13 +296,17 @@ class Arsenal(unittest.TestCase):
             self.assertIn(token,self.qml,token)
         for w in buddyctl.WEAPONS:
             self.assertIn(w,self.cpp,w)
+    # Regression test: version 0140.
     def test_version_0140(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/build-deb.sh",
                   "packaging/desktop-buddy.launcher","packaging/desktop-buddy-build.sh",
                   "README.md","docs/BRIDGE.md","tools/buddy_bridge.py"]:
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
+# CheckCLI: Owns the check cli state and behaviour. UI: companion API state shown in the right-click panel.
 class CheckCLI(unittest.TestCase):
+    # Regression test: checks whitelist.
+    # UI: companion API state shown in the right-click panel.
     def test_checks_whitelist(self):
         self.assertEqual(buddyctl.CHECKS,
             ["desktop","system","performance","gpu","memory","cpu","disk",
@@ -265,6 +316,8 @@ class CheckCLI(unittest.TestCase):
         self.assertEqual(buddyctl.validate_check("GPU"), "gpu")
         for bad in ["rm -rf /", "../etc", "shell", "exec", ""]:
             with self.assertRaises(SystemExit): buddyctl.validate_check(bad)
+    # Regression test: checks host wired readonly.
+    # UI: companion API state shown in the right-click panel.
     def test_check_host_wired_readonly(self):
         cpp=(ROOT/"cpp/main.cpp").read_text(); qml=(ROOT/"qml/Main.qml").read_text()
         ctl=(ROOT/"tools/buddyctl.py").read_text()
@@ -282,11 +335,14 @@ class CheckCLI(unittest.TestCase):
             self.assertNotIn(bad, check_src, bad)
         self.assertIn('"check"', ctl); self.assertIn("CHECKS", ctl)
         self.assertIn("speakCheck", qml)
+    # Regression test: version 072.
     def test_version_072(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/build-deb.sh",
                   "packaging/desktop-buddy.launcher","README.md"]:
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
+    # Regression test: checks no writes guarantee.
+    # UI: companion API state shown in the right-click panel.
     def test_check_no_writes_guarantee(self):
         cpp=(ROOT/"cpp/main.cpp").read_text(); qml=(ROOT/"qml/Main.qml").read_text()
         for token in ["GUARANTEE","NO writes, deletes, kills, settings changes",
@@ -303,9 +359,12 @@ class CheckCLI(unittest.TestCase):
         self.assertIn("Guarantee", (ROOT/"README.md").read_text())
 
 
+# Bridge: Owns the bridge state and behaviour. UI: companion API state shown in the right-click panel.
 class Bridge(unittest.TestCase):
+    # Prepares shared fixtures before each test.
     def setUp(self):
         import buddy_bridge; self.b = buddy_bridge
+    # Regression test: allowlist parse.
     def test_allowlist_parse(self):
         self.assertEqual(self.b.parse_command("buddy say Hi Erin! --anim wave"),
                          ("say", {"text": "Hi Erin!", "animation": "wave", "speak": True}))
@@ -315,6 +374,7 @@ class Bridge(unittest.TestCase):
                          ("check", {"kind": "performance"}))
         self.assertIsNone(self.b.parse_command("just chatting"))
         self.assertIsNone(self.b.parse_command("BUDDY-RESULT x ok"))
+    # Regression test: refuses everything else.
     def test_refuses_everything_else(self):
         for bad in ["buddy destruction on", "buddy fire rocket", "buddy move --x 1",
                     "buddy shout laser", "buddy animate-create x", "buddy shell ls",
@@ -323,6 +383,7 @@ class Bridge(unittest.TestCase):
                 self.b.parse_command(bad)
         self.assertEqual(self.b.COMMANDS, ["say", "animate", "antic", "check", "voice",
             "walk", "follow", "stop", "joke", "fact", "state", "script"])
+    # Regression test: URL token safety.
     def test_url_token_safety(self):
         for ok in ["https://infektedpc.tailf1f652.ts.net",
                    "http://100.99.237.11:8766", "http://127.0.0.1:8766"]:
@@ -331,6 +392,7 @@ class Bridge(unittest.TestCase):
                     "ftp://x.ts.net", "https://user:pass@x.ts.net"]:
             with self.assertRaises(ValueError, msg=bad):
                 self.b.validate_clubhouse_url(bad)
+    # Regression test: off by default and wiring.
     def test_off_by_default_and_wiring(self):
         cpp=(ROOT/"cpp/main.cpp").read_text(); qml=(ROOT/"qml/Main.qml").read_text()
         self.assertIn('{"bridgeEnabled", false}', cpp)
@@ -343,6 +405,7 @@ class Bridge(unittest.TestCase):
             self.assertIn("buddy-bridge", (ROOT/f).read_text(), f)
         self.assertTrue((ROOT/"docs/BRIDGE.md").exists())
         self.assertTrue((ROOT/"packaging/desktop-buddy-bridge.service").exists())
+    # Regression test: polls executes allowlisted and posts result.
     def test_poll_executes_allowlisted_and_posts_result(self):
         import os, tempfile
         posted, buddy_calls = [], []
@@ -350,10 +413,13 @@ class Bridge(unittest.TestCase):
                 {"id": "m-2", "from": "dr-useful", "body": "buddy destruction on"},
                 {"id": "m-3", "from": "stranger", "body": "buddy animate dance"},
                 {"id": "m-4", "from": "desktop-buddy", "body": "BUDDY-RESULT m-0 ok"}]
+        # Regression test: club.
         def club(method, path, body=None):
             if method == "POST":
                 posted.append(body["body"]); return 201, {"id": "m-9"}
             return 200, {"messages": msgs}
+        # Regression test: companion.
+        # UI: character overlay canvas.
         def buddy(method, path, body=None):
             buddy_calls.append((method, path, body)); return 200, {"ok": True}
         with tempfile.TemporaryDirectory() as td:
@@ -375,6 +441,8 @@ class Bridge(unittest.TestCase):
                 msgs[:] = [{"id": "m-5", "from": "hootie", "body": "buddy check gpu"},
                            {"id": "m-6", "from": "dr-useful", "body": "buddy fire rocket"}]
                 buddy_calls.clear(); posted.clear()
+                # Regression test: companion 2.
+                # UI: character overlay canvas.
                 def buddy2(method, path, body=None):
                     buddy_calls.append((method, path))
                     return 200, {"ok": True, "summary": "GPU ok", "suggestions": []}
@@ -389,7 +457,10 @@ class Bridge(unittest.TestCase):
                 else: os.environ["XDG_CONFIG_HOME"] = old
 
 
+# SettingsMicShortcut: Owns the settings microphone shortcut state and behaviour. UI: settings section of the right-click panel.
 class SettingsMicShortcut(unittest.TestCase):
+    # Regression test: right click full settings.
+    # UI: settings section of the right-click panel.
     def test_right_click_full_settings(self):
         qml=(ROOT/"qml/Main.qml").read_text()
         for token in ["openSettings","⚙ Settings",
@@ -405,6 +476,8 @@ class SettingsMicShortcut(unittest.TestCase):
         # right-click opens (not toggles shut) the full panel
         self.assertIn("panel.visible = true", qml)
         self.assertIn("root.openMenu()", qml)
+    # Regression test: shortcut backend portal and KDE fallback.
+    # UI: talk controls and speech bubble.
     def test_shortcut_backend_portal_and_kde_fallback(self):
         cpp=(ROOT/"cpp/main.cpp").read_text()
         for token in ['{"micShortcut", "Ctrl+Alt+M"}','{"micMode", "toggle"}',
@@ -422,21 +495,25 @@ class SettingsMicShortcut(unittest.TestCase):
         self.assertIn("DBus",cmake); self.assertIn("HAVE_QT_DBUS",cmake)
         ctl=(ROOT/"tools/buddyctl.py").read_text()
         self.assertIn('"talk"',ctl); self.assertIn("/talk",ctl)
+    # Regression test: portal async call qvariant marshaling.
     def test_portal_async_call_qvariant_marshaling(self):
         cpp=(ROOT/"cpp/main.cpp").read_text()
         self.assertIn("QVariant::fromValue(shortcuts)",cpp)
         self.assertIn("QVariant::fromValue(options)",cpp)
         self.assertNotIn("shortcuts, QString(), options",cpp)
         self.assertIn("qDBusRegisterMetaType<QList<PortalShortcut>>()",cpp)
+    # Regression test: version 090.
     def test_version_090(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/build-deb.sh",
                   "packaging/desktop-buddy.launcher","README.md","docs/BRIDGE.md"]:
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
         for f in ["CMakeLists.txt","cpp/main.cpp","README.md"]:
             self.assertNotIn("0.8.1",(ROOT/f).read_text(),f)
+# OpaqueAndVoice: Owns the opaque and voice state and behaviour. UI: talk controls and speech bubble.
 class OpaqueAndVoice(unittest.TestCase):
+    # Regression test: bear parts opaque.
     def test_bear_parts_opaque(self):
-        # Erin: parts of him were transparent on-box. Body materials
+        # product direction: parts of him were transparent on-box. Body materials
         # must be explicitly opaque; only shadow/wings/cheeks blend.
         bear=(ROOT/"qml/DeskTrio3D.qml").read_text()
         for token in ["PrincipledMaterial.Opaque","Material.AlwaysDepthDraw",
@@ -451,6 +528,8 @@ class OpaqueAndVoice(unittest.TestCase):
         # every PrincipledMaterial block carries an alphaMode
         self.assertEqual(bear.count("PrincipledMaterial {"),
                          bear.count("alphaMode:"))
+    # Regression test: voice natural first.
+    # UI: talk controls and speech bubble.
     def test_voice_natural_first(self):
         cpp=(ROOT/"cpp/main.cpp").read_text(); qml=(ROOT/"qml/Main.qml").read_text()
         for token in ["piperModels()","voiceChoices()","en-us+m1",
@@ -466,20 +545,24 @@ class OpaqueAndVoice(unittest.TestCase):
         doc=(ROOT/"docs/VOICE-SETUP.md").read_text()
         self.assertIn("desktop-buddy-install-voice",doc)
         self.assertIn("am_michael",doc)
+    # Regression test: version 093.
     def test_version_093(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","README.md"]:
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# BubbleClamp: Owns the bubble clamp state and behaviour. UI: speech bubble.
 class BubbleClamp(unittest.TestCase):
+    # Regression test: bubble signs clamped 1920 x coordinate 1080.
+    # UI: speech bubble.
     def test_bubble_signs_clamped_1920x1080(self):
         qml=(ROOT/"qml/Main.qml").read_text()
         for token in ["flipLeft","flipRight","maxBubbleWidth","statusSign",
                       "clampOverlayX","clampOverlayY","wrapMode: Text.Wrap",
                       "height - dockHeight - h - 8"]:
             self.assertIn(token,qml,token)
-        # Simulate the QML geometry on Erin's 1920x1080, buddy in every
+        # Simulate the QML geometry on the reference machine 1920x1080, buddy in every
         # corner/edge (screenshot: bottom-right), long wrapped text.
         W,H,size=1920,1080,150
         for bx in [0,8,400,960,1600,W-size-8,W-size]:
@@ -489,7 +572,7 @@ class BubbleClamp(unittest.TestCase):
                     flipL=cx>W-maxw/2-8; flipR=cx<maxw/2+8
                     pref=(bx+size*0.72-bw) if flipL else (bx+size*0.28) if flipR else (cx-bw/2)
                     x=max(8,min(W-bw-8,pref))
-                    dock=92  # bottom dock band is reserved (Joel)
+                    dock=92  # bottom dock band is reserved (project direction)
                     below=(by-size*0.55-bh-8<8
                            and by+size+10+bh<=H-dock-8)
                     prefy=(by+size+10) if below else (by-size*0.55-bh-8)
@@ -500,11 +583,13 @@ class BubbleClamp(unittest.TestCase):
         bx=W-size-8; self.assertGreater(bx+size/2, W-340/2-8)
 
 
+# DragOffset: Owns the drag offset state and behaviour.
 class DragOffset(unittest.TestCase):
+    # Regression test: drags root anchored no drift 1920 x coordinate 1080.
     def test_drag_root_anchored_no_drift_1920x1080(self):
         qml=(ROOT/"qml/Main.qml").read_text()
         # 0.12.0: full-screen MouseArea, screen coords directly —
-        # mapToItem layer removed entirely (Erin: still off in 0.9.4)
+        # mapToItem layer removed entirely (product direction: still off in 0.9.4)
         for token in ["id: buddyMouse; anchors.fill: parent","grabDX","grabDY",
                       "m.x - grabDX - root.shakeX","m.y - grabDY - root.shakeY",
                       "if (destruction || dragging)","onCanceled",
@@ -515,7 +600,7 @@ class DragOffset(unittest.TestCase):
         # old local-delta formula gone
         self.assertNotIn("buddy.x + (m.x - px)",qml)
         self.assertNotIn("buddy.y + (m.y - py)",qml)
-        # Simulate the absolute formula on Erin's 1920x1080: grab any
+        # Simulate the absolute formula on the reference machine 1920x1080: grab any
         # point (incl. overflow headroom above the logical box), drag
         # anywhere, shake decaying, bubble flipping either way, plus
         # synthetic events from the item moving under a still cursor.
@@ -540,15 +625,18 @@ class DragOffset(unittest.TestCase):
             # edge clamp separates, return restores exactly (no drift)
             bx=max(0,min(W-size,5000-grab_dx)); self.assertEqual(bx,W-size)
             bx=max(0,min(W-size,1000-grab_dx)); self.assertAlmostEqual(bx+grab_dx,1000)
+    # Regression test: version 094.
     def test_version_094(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","README.md"]:
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# QmlMethodNames: Owns the QML method names state and behaviour.
 class QmlMethodNames(unittest.TestCase):
+    # Regression test: no uppercase QML method names.
     def test_no_uppercase_qml_method_names(self):
-        # Erin on-box: DeskTrio3D.qml:19 `function P(...)` -> "Method names
+        # reference-machine: DeskTrio3D.qml:19 `function P(...)` -> "Method names
         # cannot begin with an upper case letter", QtQuick3D load failed,
         # buddy silently fell back to 2D. Scan every QML file.
         import re
@@ -566,6 +654,7 @@ class QmlMethodNames(unittest.TestCase):
         self.assertIn("function poseVal(part, field, dflt)", bear)
         self.assertIsNone(re.search(r"\bP\(", bear))
         self.assertGreater(bear.count("poseVal("), 15)
+    # Regression test: version 095.
     def test_version_095(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","packaging/desktop-buddy-build.sh",
@@ -574,9 +663,11 @@ class QmlMethodNames(unittest.TestCase):
             self.assertNotIn("0.9.4",(ROOT/f).read_text(),f)
 
 
+# Voice096: Owns the voice 096 state and behaviour. UI: talk controls and speech bubble.
 class Voice096(unittest.TestCase):
+    # Regression test: faster natural defaults and migration.
     def test_faster_natural_defaults_and_migration(self):
-        # Erin: 0.9.2 tuning was "even more robotic and slower"
+        # product direction: 0.9.2 tuning was "even more robotic and slower"
         # (147wpm/pitch30/gap7/rough m3). Defaults must be faster,
         # natural pitch, tiny gap; old saved presets migrate.
         cpp=(ROOT/"cpp/main.cpp").read_text(); qml=(ROOT/"qml/Main.qml").read_text()
@@ -594,6 +685,8 @@ class Voice096(unittest.TestCase):
                       "Warm\";","voiceRate = 1.08"]:
             self.assertIn(token,qml,token)
         self.assertNotIn("Warm slow",qml)
+    # Regression test: installs voice script.
+    # UI: talk controls and speech bubble.
     def test_install_voice_script(self):
         s=(ROOT/"packaging/desktop-buddy-install-voice.sh").read_text()
         for token in ["kokoro-onnx","kokoro-v1.0.int8.onnx","Apache-2.0",
@@ -605,6 +698,7 @@ class Voice096(unittest.TestCase):
         self.assertIn("desktop-buddy-install-voice",deb)
         doc=(ROOT/"docs/VOICE-SETUP.md").read_text()
         self.assertIn("Do not `sudo apt install piper`",doc)
+    # Regression test: version 096.
     def test_version_096(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","README.md","docs/BRIDGE.md",
@@ -612,7 +706,10 @@ class Voice096(unittest.TestCase):
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# KokoroAndDrVoice: Owns the kokoro and dr voice state and behaviour. UI: talk controls and speech bubble.
 class KokoroAndDrVoice(unittest.TestCase):
+    # Regression test: kokoro primary rhvoice fallback.
+    # UI: talk controls and speech bubble.
     def test_kokoro_primary_rhvoice_fallback(self):
         cpp=(ROOT/"cpp/main.cpp").read_text(); qml=(ROOT/"qml/Main.qml").read_text()
         for token in ["kokoroReady()","kokoro:am_michael (natural)",
@@ -634,6 +731,8 @@ class KokoroAndDrVoice(unittest.TestCase):
         doc=(ROOT/"docs/VOICE-SETUP.md").read_text()
         for token in ["Kokoro","Mimic3","Coqui","RHVoice","voice notes"]:
             self.assertIn(token,doc,token)
+    # Regression test: bridges voice clipboard allowlisted gated.
+    # UI: talk controls and speech bubble.
     def test_bridge_voice_clip_allowlisted_gated(self):
         import importlib.util, io, os, tempfile
         spec=importlib.util.spec_from_file_location("bb",ROOT/"tools/buddy_bridge.py")
@@ -657,13 +756,20 @@ class KokoroAndDrVoice(unittest.TestCase):
         self.assertEqual(b.sniff_audio_ext(b"<html>"),"")
         # download via fake opener -> voice-inbox, then /voice-file call
         wav=b"RIFF"+(36).to_bytes(4,"little")+b"WAVEfmt "+b"\x00"*40
+        # Resp: Owns the resp state and behaviour.
         class Resp:
             headers={"Content-Type":"audio/wav"}
+            # Reads bytes into the supplied buffer.
             def read(self,n=-1): return wav[:n] if n>0 else wav
+            # Regression test: geturl.
             def geturl(self): return "https://example.com/dr.wav"
+            # Enters the context and returns the managed resource.
             def __enter__(self): return self
+            # Leaves the context and releases the managed resource.
             def __exit__(self,*a): return False
+        # Opener: Owns the opener state and behaviour.
         class Opener:
+            # Regression test: opens .
             def open(self,req,timeout=0): return Resp()
         calls=[]
         with tempfile.TemporaryDirectory() as td:
@@ -682,6 +788,7 @@ class KokoroAndDrVoice(unittest.TestCase):
         cpp=(ROOT/"cpp/main.cpp").read_text()
         for token in ['path == "/voice-file"',"voice-inbox","8 * 1024 * 1024"]:
             self.assertIn(token,cpp,token)
+    # Regression test: version 0100.
     def test_version_0100(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","README.md","docs/BRIDGE.md",
@@ -689,11 +796,14 @@ class KokoroAndDrVoice(unittest.TestCase):
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# Quadruped: Owns the quadruped state and behaviour.
 class Quadruped(unittest.TestCase):
+    # Prepares shared fixtures before each test.
     def setUp(self):
         self.main=(ROOT/"qml/Main.qml").read_text()
         self.bear=(ROOT/"qml/DeskTrio3D.qml").read_text()
 
+    # Regression test: default quadruped stand for human.
     def test_default_quadruped_stand_for_human(self):
         # Desk trio stands/walks upright; quadruped bear is gone.
         for token in ["function quadTarget()","quadruped bear removed",
@@ -702,6 +812,8 @@ class Quadruped(unittest.TestCase):
         self.assertNotIn("drawQuadBuddy",self.main)
         self.assertNotIn("drawSnailDuo",self.main)
 
+    # Regression test: gait ground contact.
+    # UI: character overlay canvas.
     def test_gait_ground_contact(self):
         # Pencil stick legs swing with the shared walk/run pose.
         for token in ["Stick { x: -11; y: 44","Stick { x: 11; y: 44",
@@ -709,15 +821,17 @@ class Quadruped(unittest.TestCase):
                       "ContactShadow"]:
             self.assertIn(token,self.bear,token)
 
+    # Regression test: black brown real bear.
     def test_black_brown_real_bear(self):
-        # Old bear/Angel/snail rigs fully removed (Erin 2026-12-26).
+        # Old bear/the companion agent/snail rigs fully removed (product direction (2026-12-26)).
         for gone in ["furTexture","white inner ear","shoulder hump","snail-duo"]:
             self.assertNotIn(gone,self.bear,gone)
         self.assertIn("PrincipledMaterial.Opaque",self.bear)
         for token in ["drawDeskTrio2D","Paperclip jump","Paperclip bow"]:
             self.assertIn(token,self.main,token)
+    # Regression test: full screen canvas drag exact.
     def test_fullscreen_canvas_drag_exact(self):
-        # Erin: canvas whole screen 1920x1080, drag still off in 0.9.4.
+        # product direction: canvas whole screen 1920x1080, drag still off in 0.9.4.
         for token in ["id: canvas; z: 9",
                       "visible: root.canvasLive",
                       "id: buddyMouse; anchors.fill: parent",
@@ -732,8 +846,10 @@ class Quadruped(unittest.TestCase):
                 nx=max(0,min(1920-150,mx-grabDX)); ny=max(0,min(1080-150,my-grabDY))
                 if 0<mx-grabDX<1770 and 0<my-grabDY<930:
                     self.assertEqual((nx+grabDX,ny+grabDY),(mx,my))
+    # Regression test: full screen rain weather.
+    # UI: local weather overlay around the character.
     def test_fullscreen_rain_weather(self):
-        # v0.22.0: rain is LOCAL over the buddy (Erin HD 4600)
+        # v0.22.0: rain is LOCAL over the buddy (the product owner HD 4600)
         for token in ["spawnLocalRain","startWeather","confetti-rain",
                       "local rain over him","rainParticles.length < 64"]:
             self.assertIn(token,self.main,token)
@@ -741,6 +857,7 @@ class Quadruped(unittest.TestCase):
         for name in ["confetti-rain","snow","leaves","star-rain"]:
             self.assertIn(name,animdsl.BUILTIN)
             self.assertIn(name,(ROOT/"cpp/main.cpp").read_text())
+    # Regression test: version 0101.
     def test_version_0101(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","README.md","docs/BRIDGE.md",
@@ -748,10 +865,14 @@ class Quadruped(unittest.TestCase):
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# BehaviorsJokesControl: Owns the behaviors jokes control state and behaviour. UI: speech bubble.
 class BehaviorsJokesControl(unittest.TestCase):
+    # Prepares shared fixtures before each test.
     def setUp(self):
         self.main=(ROOT/"qml/Main.qml").read_text()
         self.cpp=(ROOT/"cpp/main.cpp").read_text()
+    # Regression test: many antics catalog sync.
+    # UI: character overlay canvas.
     def test_many_antics_catalog_sync(self):
         import animdsl, behaviors
         self.assertGreaterEqual(len(animdsl.ANTICS),57)
@@ -761,6 +882,7 @@ class BehaviorsJokesControl(unittest.TestCase):
         for name in ["watch-tv","itch-back","sing-bear-necessities","dig-hole","karaoke","honey-pot"]:
             self.assertIn(name,animdsl.ANTICS)
         self.assertEqual(len(behaviors.NEW_ANTICS),92)
+    # Regression test: watches tv and itch back.
     def test_watch_tv_and_itch_back(self):
         for token in ['seq === "watch-tv"',"BEARFLIX","popcorn","remote",
                       "laughBurst",'seq === "itch-back"',"screen edge",
@@ -768,14 +890,17 @@ class BehaviorsJokesControl(unittest.TestCase):
                       "sing-bear-necessities","desktop remix",
                       "no copyrighted lyrics"]:
             self.assertIn(token,self.main,token)
+    # Regression test: subtle idle and scheduler.
     def test_subtle_idle_and_scheduler(self):
         for token in ["subtle + natural","ear twitches","tiny yawn",
                       "nextFromBag","anticBag","shuffle-bag antics",
                       "nextJokeAt","nextAnticAt","mood","energy",
                       "never","pendingPunchline"]:
             self.assertIn(token,self.main,token)
-        # scheduler never interrupts a script / Erin
+        # scheduler never interrupts a script / the product owner
         self.assertIn("root.currentStep || root.scriptQueue.length",self.main)
+    # Regression test: jokes adult opt in default off.
+    # UI: settings section of the right-click panel.
     def test_jokes_adult_opt_in_default_off(self):
         import jokes, re
         self.assertGreaterEqual(len(jokes.CLEAN_JOKES),36)
@@ -787,6 +912,8 @@ class BehaviorsJokesControl(unittest.TestCase):
         # QML lists carry the same jokes (spot-check first/last)
         for setup,_ in [jokes.CLEAN_JOKES[0],jokes.ADULT_JOKES[-1]]:
             self.assertIn(setup,self.main)
+    # Regression test: ai control API and queue.
+    # UI: character placement on the desktop overlay.
     def test_ai_control_api_and_queue(self):
         for route in ['"/control"','"/script"','"/queue"','"/behaviors"',
                       '"/events"','"/joke"','"/jokes"']:
@@ -807,6 +934,8 @@ class BehaviorsJokesControl(unittest.TestCase):
         self.assertEqual(len(ok["steps"]),3)
         self.assertEqual(buddyctl.parse_walk(["right"])["target"],"right")
         self.assertEqual(buddyctl.parse_walk(["900","700","--run"])["action"],"runTo")
+    # Regression test: bridges allowlist safe expansion.
+    # UI: companion API state shown in the right-click panel.
     def test_bridge_allowlist_safe_expansion(self):
         import buddy_bridge as b
         for cmd in ["walk","follow","stop","joke","state","script"]:
@@ -820,6 +949,7 @@ class BehaviorsJokesControl(unittest.TestCase):
         with self.assertRaises(ValueError):
             b.execute("joke",{"adult":True},settings={"adultHumor":False},
                       buddy_call=lambda m,p,body=None:(200,{"ok":True}))
+    # Regression test: version 0110.
     def test_version_0110(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","README.md","docs/BRIDGE.md",
@@ -827,9 +957,13 @@ class BehaviorsJokesControl(unittest.TestCase):
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# LoungePerchesPerimeter: Owns the lounge perches perimeter state and behaviour. UI: character placement on the desktop overlay.
 class LoungePerchesPerimeter(unittest.TestCase):
+    # Prepares shared fixtures before each test.
     def setUp(self):
         self.main=(ROOT/"qml/Main.qml").read_text()
+    # Regression test: sits taskbar corner either edge.
+    # UI: character placement on the desktop overlay.
     def test_sit_taskbar_corner_either_edge(self):
         import animdsl, behaviors
         for name in ["sit-taskbar","corner-lounge","walk-perimeter"]:
@@ -845,13 +979,15 @@ class LoungePerchesPerimeter(unittest.TestCase):
                       "feet up on the taskbar","paw behind head",
                       "Sit on the taskbar","Corner lounge (either edge)"]:
             self.assertIn(token,self.main,token)
-        # corner geometry on Erin's 1920x1080: both corners on-screen,
+        # corner geometry on the reference machine 1920x1080: both corners on-screen,
         # butt on taskbar top (dockHeight 92), legs dangle into it
         size,dock=150,92
         sit_y=1080-dock-size+34
         self.assertEqual(sit_y+size,1080-dock+34)
         for x in [8,1920-size-8]:
             self.assertTrue(0<=x and x+size<=1920)
+    # Regression test: walks perimeter path.
+    # UI: character overlay canvas.
     def test_walk_perimeter_path(self):
         for token in ["walk-perimeter","perimeterLean","perimeter patrol",
                       "taskbar top -> up right edge","down left edge",
@@ -871,6 +1007,7 @@ class LoungePerchesPerimeter(unittest.TestCase):
             seen.add(side)
             self.assertTrue(0<=x<=W-size and 0<=y<=H-size,(x,y))
         self.assertEqual(seen,{"taskbar","right","top","left"})
+    # Regression test: version 0130.
     def test_version_0130(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","README.md","docs/BRIDGE.md",
@@ -879,11 +1016,15 @@ class LoungePerchesPerimeter(unittest.TestCase):
         self.assertNotIn("0.12.0",self.main)
 
 
+# Carnage: Owns the carnage state and behaviour. UI: snapshot game overlay.
 class Carnage(unittest.TestCase):
+    # Prepares shared fixtures before each test.
     def setUp(self):
         self.qml=(ROOT/"qml/Main.qml").read_text()
         self.cpp=(ROOT/"cpp/main.cpp").read_text()
         self.ctl=(ROOT/"tools/buddyctl.py").read_text()
+    # Regression test: invites occasionally and menu.
+    # UI: right-click control panel.
     def test_invite_occasionally_and_menu(self):
         for token in ["inviteCarnage","carnageInviteVisible","Play a game with me, Erin?",
                       "Don't ask again","nextCarnageInviteAt","carnageInviteMinutes",
@@ -892,6 +1033,8 @@ class Carnage(unittest.TestCase):
             self.assertIn(token,self.qml,token)
         # invite is occasional (minutes), not seconds
         self.assertIn("carnageInviteMinutes) * 60",self.qml)
+    # Regression test: snapshots permission safe and fake fallback.
+    # UI: snapshot game overlay.
     def test_snapshot_permission_safe_and_fake_fallback(self):
         for token in ["captureDesktopSnapshot","spectacle","grim",
                       "gnome-screenshot","fake-fallback","FAKE DESKTOP",
@@ -905,6 +1048,8 @@ class Carnage(unittest.TestCase):
         for token in ["snapshotImage","captureHide","onSnapshotReady",
                       "damage is paint on the picture","deleted on exit"]:
             self.assertIn(token,self.qml,token)
+    # Regression test: scores combo fire repair.
+    # UI: snapshot game overlay.
     def test_score_combo_fire_repair(self):
         for token in ["carnageScore","carnageBest","carnageCombo","scoreImpact",
                       "carnageRank","90 seconds","ROUND OVER",
@@ -912,6 +1057,7 @@ class Carnage(unittest.TestCase):
                       "Play again / new snapshot"]:
             self.assertIn(token,self.qml,token)
         # combo math simulation: rapid hits score more than spaced
+        # UI: snapshot game overlay.
         def score(powers,gaps):
             total=combo=0; last=-99; t=0
             for pw,gap in zip(powers,gaps):
@@ -919,24 +1065,32 @@ class Carnage(unittest.TestCase):
                 last=t; total+=round(pw*(1+combo*0.25))
             return total
         self.assertGreater(score([50]*6,[0,0.2]*3),score([50]*6,[0,5]*3))
+    # Regression test: API and control.
+    # UI: companion API state shown in the right-click panel.
     def test_api_and_ctl(self):
         self.assertIn('"carnage","darts","archery","jenga","jigsaw","invite"',self.cpp)
         self.assertIn('cmd == "carnage"',self.ctl)
         self.assertIn("buddyctl carnage on|off|repair|invite",self.ctl)
-        # bridge still refuses destruction/carnage (local Erin game only)
+        # bridge still refuses destruction/carnage (local the product owner game only)
         bridge=(ROOT/"tools/buddy_bridge.py").read_text()
         self.assertNotIn('"carnage"',bridge.split("COMMANDS")[1].split("]")[0]
                          if "COMMANDS" in bridge else "")
+    # Regression test: version 0130 carnage.
+    # UI: snapshot game overlay.
     def test_version_0130_carnage(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/build-deb.sh"]:
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# ThreeGames: Owns the three games state and behaviour. UI: snapshot game overlay.
 class ThreeGames(unittest.TestCase):
+    # Prepares shared fixtures before each test.
     def setUp(self):
         self.qml=(ROOT/"qml/Main.qml").read_text()
         self.cpp=(ROOT/"cpp/main.cpp").read_text()
         self.ctl=(ROOT/"tools/buddyctl.py").read_text()
+    # Regression test: three games invite menu settings.
+    # UI: settings section of the right-click panel.
     def test_three_games_invite_menu_settings(self):
         for token in ["Desktop Darts","Desktop Archery","Desktop Carnage",
                       "inviteGame","gameInviteCycle",
@@ -948,6 +1102,8 @@ class ThreeGames(unittest.TestCase):
                       "He may invite me to a game occasionally",
                       "startGame","gameKind"]:
             self.assertIn(token,self.qml,token)
+    # Regression test: darts board scoring and companion throws.
+    # UI: snapshot game overlay.
     def test_darts_board_scoring_and_buddy_throws(self):
         for token in ["drawGameTarget","DESKTOP DARTS","targetScore",
                       "BULLSEYE","buddyGameShot","playerGameRelease",
@@ -962,18 +1118,21 @@ class ThreeGames(unittest.TestCase):
             return max(1,20-int(f*20))
         self.assertEqual([dart(f) for f in (0,0.1,0.3,0.99,1.2)],
                          [50,25,14,1,0])
-        # target fits Erin's 1920x1080
+        # target fits the product owner's 1920x1080
         Rr=max(120,min(240,1080*0.30,1920*0.20)); tx,ty=1920*0.70,1080*0.47
         self.assertTrue(tx-Rr>0 and tx+Rr<1920 and ty-Rr>90 and ty+Rr<1080)
+    # Regression test: archery bow power wind.
     def test_archery_bow_power_wind(self):
         for token in ["DESKTOP ARCHERY","gameWind","wind ","aimPower",
                       "drag back","draw the bow","TOO HARD",
                       "wind pushes his too"]:
             self.assertIn(token,self.qml,token)
+        # Regression test: arch.
         def arch(f):
             return 0 if f>1 else max(1,10-int(f*10))
         self.assertEqual([arch(f) for f in (0,0.15,0.55,0.99,1.1)],
                          [10,9,5,1,0])
+    # Regression test: he damages screen and rounds.
     def test_he_damages_screen_and_rounds(self):
         for token in ["landGameShot","addDecal(\"hole\"","addDecal(\"crack\"",
                       "missed, desktop damaged","gameShots.push",
@@ -982,6 +1141,8 @@ class ThreeGames(unittest.TestCase):
             self.assertIn(token,self.qml,token)
         # 3 rounds: darts 3+3, archery 2+2 shots per round
         self.assertIn('gameKind === "archery" ? 2 : 3',self.qml)
+    # Regression test: API control bridge refuses games.
+    # UI: snapshot game overlay.
     def test_api_ctl_bridge_refuses_games(self):
         self.assertIn('"carnage","darts","archery","jenga","jigsaw","invite"',self.cpp)
         self.assertIn('cmd in ("game","darts","archery","jenga","jigsaw")',self.ctl)
@@ -990,6 +1151,7 @@ class ThreeGames(unittest.TestCase):
         cmds=bridge.split("COMMANDS")[1].split("]")[0]
         for bad in ['"darts"','"archery"','"carnage"','"game"']:
             self.assertNotIn(bad,cmds,bad)
+    # Regression test: version 0150.
     def test_version_0150(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","README.md","docs/BRIDGE.md",
@@ -998,12 +1160,16 @@ class ThreeGames(unittest.TestCase):
         self.assertNotIn("0.14.0",self.qml)
 
 
+# EntertainmentRound: Owns the entertainment round state and behaviour.
 class EntertainmentRound(unittest.TestCase):
+    # Prepares shared fixtures before each test.
     def setUp(self):
         self.qml=(ROOT/"qml/Main.qml").read_text()
         self.cpp=(ROOT/"cpp/main.cpp").read_text()
         self.ctl=(ROOT/"tools/buddyctl.py").read_text()
         self.bridge=(ROOT/"tools/buddy_bridge.py").read_text()
+    # Regression test: 98 antics synced everywhere.
+    # UI: character overlay canvas.
     def test_98_antics_synced_everywhere(self):
         sys.path.insert(0,str(ROOT/"tools"))
         import behaviors, animdsl
@@ -1016,6 +1182,8 @@ class EntertainmentRound(unittest.TestCase):
         for token in ["chase-laser-dot","zoomies","moonwalk-dance",
                       "tell-fact","103 antics"]:
             self.assertIn(token,self.qml)
+    # Regression test: jokes expanded adult still opt in.
+    # UI: settings section of the right-click panel.
     def test_jokes_expanded_adult_still_opt_in(self):
         sys.path.insert(0,str(ROOT/"tools")); import jokes
         self.assertEqual((len(jokes.CLEAN_JOKES),len(jokes.ADULT_JOKES)),(72,54))
@@ -1024,6 +1192,8 @@ class EntertainmentRound(unittest.TestCase):
         self.assertIn('{"clean", 72}',self.cpp)
         self.assertIn('{"adult", 54}',self.cpp)
         self.assertIn('"adultHumor", false',self.cpp)
+    # Regression test: random facts system.
+    # UI: speech bubble.
     def test_random_facts_system(self):
         sys.path.insert(0,str(ROOT/"tools")); import facts
         self.assertEqual(list(facts.FACTS),["bear","tech","space","nature"])
@@ -1040,11 +1210,14 @@ class EntertainmentRound(unittest.TestCase):
         self.assertIn('"fact"',self.bridge.split("COMMANDS")[1].split("]")[0])
         # script step fact validated in ctl + bridge + host
         self.assertIn('"fact"',self.ctl); self.assertIn('type == "fact"',self.cpp)
+    # Regression test: scheduler and micro variety.
+    # UI: talk controls and speech bubble.
     def test_scheduler_and_micro_variety(self):
         for token in ["factCategoryBag","nextFromBag(\"anticBag\"",
                       '"point"','"dance"','"celebrate"','"jump"',
                       "root.factsEnabled && now >= root.nextFactAt"]:
             self.assertIn(token,self.qml,token)
+    # Regression test: version 0160.
     def test_version_0160(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","README.md","docs/BRIDGE.md",
@@ -1053,12 +1226,16 @@ class EntertainmentRound(unittest.TestCase):
         self.assertNotIn("0.15.0",self.qml)
 
 
+# DesktopDestroyerTools: Owns the desktop destroyer tools state and behaviour.
 class DesktopDestroyerTools(unittest.TestCase):
+    # Prepares shared fixtures before each test.
     def setUp(self):
         self.qml=(ROOT/"qml/Main.qml").read_text()
         self.cpp=(ROOT/"cpp/main.cpp").read_text()
         self.ctl=(ROOT/"tools/buddyctl.py").read_text()
         self.readme=(ROOT/"README.md").read_text()
+    # Regression test: paints splats random colors.
+    # UI: destruction playground overlay.
     def test_paint_splats_random_colors(self):
         for token in ["paint-splat","paintColors","paintSplat",
                       "Random color every splat","satellite drops, drips",
@@ -1071,6 +1248,7 @@ class DesktopDestroyerTools(unittest.TestCase):
         colors=re.search(r"paintColors: \[(.*?)\]",self.qml,re.S).group(1)
         self.assertEqual(len(re.findall(r'"#[0-9a-f]{6}"',colors)),9)
         self.assertIn("Math.random() * paintColors.length",self.qml)
+    # Regression test: novelty stamps cycle.
     def test_novelty_stamps_cycle(self):
         for token in ["stampGlyphs","noveltyStamp","stampIndex++",
                       "Novelty stamp","Every click a new stamp",
@@ -1080,6 +1258,8 @@ class DesktopDestroyerTools(unittest.TestCase):
         glyphs=["🐾","⭐","❤️","💋","🐻","💥","☠️","👣","🍯","⚡"]
         self.assertEqual([glyphs[i%len(glyphs)] for i in range(12)],
                          glyphs+glyphs[:2])  # cycles, never repeats back-to-back
+    # Regression test: ant termite swarm autonomous eating.
+    # UI: destruction playground overlay.
     def test_ant_termite_swarm_autonomous_eating(self):
         for token in ["ant-swarm","termite-swarm","spawnSwarm","updateSwarms",
                       "property var swarms","autonomous ant/termite",
@@ -1110,6 +1290,8 @@ class DesktopDestroyerTools(unittest.TestCase):
                 self.assertLessEqual(math.hypot(a[0]-cx,(a[1]-cy)/0.72),
                                      radius*1.75+30)
         self.assertGreater(eaten,80)
+    # Regression test: magic wand drag erase.
+    # UI: destruction playground overlay.
     def test_magic_wand_drag_erase(self):
         for token in ["magic-wand","magicWandErase","pointSegmentDistance",
                       "Drag to erase the damage","lastWandX",
@@ -1129,6 +1311,8 @@ class DesktopDestroyerTools(unittest.TestCase):
         kept=[d for d in decals
               if segdist(d[0],d[1],100,100,1100,1100)>=58+d[2]*0.35]
         self.assertEqual(kept,[(900,200,30)])
+    # Regression test: keys 1 to 9 right menu esc.
+    # UI: right-click control panel.
     def test_keys_1_to_9_right_menu_esc(self):
         for token in ["quickTools","selectQuickTool","escapeDestruction",
                       "Keys 1–9","right-click menu · Esc exit",
@@ -1149,6 +1333,7 @@ class DesktopDestroyerTools(unittest.TestCase):
         # right-click in destruction opens menu (does not fire)
         self.assertIn("if (m.button === Qt.RightButton) { root.openMenu(); return }",
                       self.qml)
+    # Regression test: version 0170.
     def test_version_0170(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","README.md","docs/BRIDGE.md",
@@ -1158,14 +1343,17 @@ class DesktopDestroyerTools(unittest.TestCase):
         self.assertIn("26 tools",self.readme)
 
 
+# CompileBraceRegression: Owns the compile brace regression state and behaviour.
 class CompileBraceRegression(unittest.TestCase):
     """0.17.0 on-box compile died: a missing '}' in the /behaviors
     reply swallowed BuddyBackend's member declarations into handle(),
     so every m_* member was 'not declared' and the file ended with
     "expected '}' at end of input". Guard the brace balance and the
     member section so that class of break can't ship again."""
+    # Prepares shared fixtures before each test.
     def setUp(self):
         self.cpp=(ROOT/"cpp/main.cpp").read_text()
+    # Regression test: C++ braces balanced.
     def test_cpp_braces_balanced(self):
         # tiny tokenizer: braces inside strings/chars/comments don't
         # count (a regex stripper eats http:// inside string literals)
@@ -1188,6 +1376,7 @@ class CompileBraceRegression(unittest.TestCase):
                     self.assertGreaterEqual(depth,0,f"extra closing brace at {i}")
                 i+=1
         self.assertEqual(depth,0,"unbalanced braces in cpp/main.cpp")
+    # Regression test: backend members declared in class.
     def test_backend_members_declared_in_class(self):
         cls=self.cpp.split("class BuddyBackend",1)[1]
         body=cls.split("\n};",1)[0]
@@ -1199,12 +1388,14 @@ class CompileBraceRegression(unittest.TestCase):
         # members come after handle() closes, not inside it
         self.assertLess(body.index("unknown route"),
                         body.index("QQuickWindow *m_window"))
+    # Regression test: behaviors reply stepwise.
     def test_behaviors_reply_stepwise(self):
         for token in ['QJsonObject jokes;','QJsonObject facts;',
                       'behaviors["jokes"] = jokes;',
                       'behaviors["facts"] = facts;',
                       'return reply(s, 200, behaviors);']:
             self.assertIn(token,self.cpp,token)
+    # Regression test: version 0180.
     def test_version_0180(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","packaging/desktop-buddy-build.sh",
@@ -1212,6 +1403,7 @@ class CompileBraceRegression(unittest.TestCase):
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# QmlAssignmentAudit: Owns the QML assignment audit state and behaviour.
 class QmlAssignmentAudit(unittest.TestCase):
     """On-box QML error: "Cannot assign to non-existent property
     last_microBag / last_anticBag". nextFromBag wrote
@@ -1220,9 +1412,12 @@ class QmlAssignmentAudit(unittest.TestCase):
     dynamic bag names ("factBag_bear") have no declared property
     at all. Bags now live in plain JS maps (bagStore/bagLast).
     This audit guards every assignment shape in both QML files."""
+    # Prepares shared fixtures before each test.
     def setUp(self):
         self.main = (ROOT/"qml/Main.qml").read_text()
         self.bear = (ROOT/"qml/DeskTrio3D.qml").read_text()
+    # Regression test: no dynamic root property assignment.
+    # UI: talk controls and speech bubble.
     def test_no_dynamic_root_property_assignment(self):
         import re
         for src in (self.main, self.bear):
@@ -1238,6 +1433,8 @@ class QmlAssignmentAudit(unittest.TestCase):
                       "bagLast[bagName] = item",
                       "else if (bagName === \"microBag\") microBag = bag"]:
             self.assertIn(token, self.main, token)
+    # Regression test: every root assignment target declared.
+    # UI: snapshot game overlay.
     def test_every_root_assignment_target_declared(self):
         import re
         declared = set(re.findall(
@@ -1248,6 +1445,7 @@ class QmlAssignmentAudit(unittest.TestCase):
         self.assertTrue(assigned)  # audit actually found assignments
         self.assertEqual(assigned - declared, set(),
                          "root.X assigned but never declared as a property")
+    # Regression test: bracket assignments only plain js objects.
     def test_bracket_assignments_only_plain_js_objects(self):
         import re
         # Plain JS objects/arrays accept dynamic keys; QML objects
@@ -1259,6 +1457,7 @@ class QmlAssignmentAudit(unittest.TestCase):
                 r"\b([A-Za-z_]\w*)\s*\[[^\]]*\]\s*(?:\+=|-=|\*=|/=|=)(?!=)", src))
             self.assertLessEqual(bases, plain,
                                  f"bracket assignment on non-plain object: {bases - plain}")
+    # Regression test: readonly properties never assigned.
     def test_readonly_properties_never_assigned(self):
         import re
         for src in (self.main, self.bear):
@@ -1269,12 +1468,14 @@ class QmlAssignmentAudit(unittest.TestCase):
                     re.search(rf"(?:root\.)?\b{name}\s*(?:\+=|-=|\*=|/=|=|\+\+|--)(?![=>])",
                               "\n".join(l for l in src.splitlines()
                                         if "property" not in l)), name)
+    # Regression test: bag logic simulation no repeat across reshuffle.
     def test_bag_logic_simulation_no_repeat_across_reshuffle(self):
         # Mirror of nextFromBag over plain dicts (bagStore/bagLast),
         # incl. a dynamic factBag_<cat> name with no declared property.
         import json, random
         random.seed(11)
         store, last = {}, {}
+        # Regression test: next from bag.
         def next_from_bag(name, items):
             bag = store.get(name)
             if not bag:
@@ -1295,14 +1496,16 @@ class QmlAssignmentAudit(unittest.TestCase):
                 chunk = seen[block*len(items):(block+1)*len(items)]
                 self.assertEqual(sorted(map(str, chunk)),
                                  sorted(map(str, items)), (name, chunk))
+    # Regression test: version 0181.
     def test_version_0181(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","packaging/desktop-buddy-build.sh",
                   "README.md","docs/BRIDGE.md","tools/buddy_bridge.py"]:
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
+# NaturalVoice019: Owns the natural voice 019 state and behaviour. UI: talk controls and speech bubble.
 class NaturalVoice019(unittest.TestCase):
-    # Erin: Pied previews/downloads Piper voices; make Buddy sound
+    # product direction: Pied previews/downloads Piper voices; make Buddy sound
     # good with an easy installer, preview, and a good default.
     def test_installer_modes_catalogue_and_default(self):
         s = (ROOT/"packaging/desktop-buddy-install-voice.sh").read_text()
@@ -1321,6 +1524,8 @@ class NaturalVoice019(unittest.TestCase):
         self.assertNotIn("sudo pip", s)
         # Preview is honest: refuses instead of previewing robotic espeak.
         self.assertIn("nothing honest to preview", s)
+    # Regression test: installer list and bad voice.
+    # UI: talk controls and speech bubble.
     def test_installer_list_and_bad_voice(self):
         import subprocess
         script = str(ROOT/"packaging/desktop-buddy-install-voice.sh")
@@ -1333,6 +1538,8 @@ class NaturalVoice019(unittest.TestCase):
                              capture_output=True, text=True, timeout=30)
         self.assertNotEqual(bad.returncode, 0)
         self.assertIn("COMPLETELY FAILED!!!", bad.stdout)
+    # Regression test: settings one click buttons.
+    # UI: settings section of the right-click panel.
     def test_settings_one_click_buttons(self):
         qml = (ROOT/"qml/Main.qml").read_text()
         for token in ["⬇ Kokoro natural voice", "⬇ Piper small voice",
@@ -1347,6 +1554,7 @@ class NaturalVoice019(unittest.TestCase):
         # Mode is allowlisted in C++, never an arbitrary command.
         self.assertIn('mode == "kokoro"', cpp)
         self.assertIn('mode == "preview"', cpp)
+    # Regression test: piper catalogue and honest fallback.
     def test_piper_catalogue_and_honest_fallback(self):
         cpp = (ROOT/"cpp/main.cpp").read_text()
         for token in ["en_US-ryan-medium", "en_US-joe-medium",
@@ -1359,6 +1567,8 @@ class NaturalVoice019(unittest.TestCase):
         self.assertIn('want = "auto"', cpp[i:i+200])
         # Default voice stays Kokoro am_michael (good out of the box).
         self.assertIn('{"ttsVoice", "kokoro:am_michael (natural)"}', cpp)
+    # Regression test: voice docs and version 0190.
+    # UI: talk controls and speech bubble.
     def test_voice_docs_and_version_0190(self):
         doc = (ROOT/"docs/VOICE-SETUP.md").read_text()
         for token in ["⬇ Kokoro natural voice", "▶ Preview voices",
@@ -1373,11 +1583,13 @@ class NaturalVoice019(unittest.TestCase):
 
 
 
+# DeskTrio0240: Owns the desk trio 0240 state and behaviour. UI: character overlay canvas.
 class DeskTrio0240(unittest.TestCase):
-    # Erin 2026-12-26: paperclip + sheet of paper + pencil cartoon,
+    # product direction (2026-12-26): paperclip + sheet of paper + pencil cartoon,
     # eyes/brows/mouths, stick arms/legs for pencil, paperclip
     # jump/bow, 3D rendered with shadows, remove all other
     # characters, clean up preferences/settings popover (plain).
+    # UI: character overlay canvas.
     def test_trio_3d_faces_limbs_shadows(self):
         trio=(ROOT/"qml/DeskTrio3D.qml").read_text()
         for token in ["component Face","eyebrows","rosy cheeks",
@@ -1397,6 +1609,7 @@ class DeskTrio0240(unittest.TestCase):
         self.assertIn("DeskTrio3D.qml",cmake); self.assertNotIn("fur.png",cmake)
         deb=(ROOT/"packaging/build-deb.sh").read_text()
         self.assertNotIn("qml assets packaging",deb)
+    # Regression test: performance gates.
     def test_perf_gates(self):
         main=(ROOT/"qml/Main.qml").read_text()
         for token in ["canvasWasFx","fxLive","lastMaskKey",
@@ -1409,12 +1622,16 @@ class DeskTrio0240(unittest.TestCase):
         self.assertNotIn("SceneEnvironment.High",trio)
         cpp=(ROOT/"cpp/main.cpp").read_text()
         self.assertIn("fmt.setSamples(0)",cpp)
+    # Regression test: 2 d fallback matches trio.
+    # UI: character overlay canvas.
     def test_2d_fallback_matches_trio(self):
         main=(ROOT/"qml/Main.qml").read_text()
         for token in ["function drawDeskTrio2D","paperclip (left): wire double loop, stick arms + legs",
                       "sheet of paper (centre)","pencil (right): stick arms + legs",
                       "function face(x, y, gap, r)","function shadow(x, w)"]:
             self.assertIn(token,main,token)
+    # Regression test: settings popover clean plain.
+    # UI: settings section of the right-click panel.
     def test_settings_popover_clean_plain(self):
         main=(ROOT/"qml/Main.qml").read_text()
         for token in ['text: "Characters"',
@@ -1425,6 +1642,7 @@ class DeskTrio0240(unittest.TestCase):
         for gone in ['text: "Dr. Useful"','text: "Angel"',"Pushy & Pully",
                      "snailDuo",'root.character = "']:
             self.assertNotIn(gone,main,gone)
+    # Regression test: version 0240.
     def test_version_0240(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","packaging/desktop-buddy-build.sh",
@@ -1432,21 +1650,26 @@ class DeskTrio0240(unittest.TestCase):
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# SmoothTrio0240: Owns the smooth trio 0240 state and behaviour. UI: character overlay canvas.
 class SmoothTrio0240(unittest.TestCase):
+    # Regression test: no scallop or fur.
     def test_no_scallop_or_fur(self):
         trio=(ROOT/"qml/DeskTrio3D.qml").read_text()
         main=(ROOT/"qml/Main.qml").read_text()
         for gone in ["scallop","furTexture","fur.png"]:
             self.assertNotIn(gone,trio,gone)
         self.assertIn("drawDeskTrio2D",main)
+    # Regression test: version 0240.
     def test_version_0240(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","README.md"]:
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
+# LocalRainSoftLight0202: Owns the local rain soft light 0202 state and behaviour. UI: local weather overlay around the character.
 class LocalRainSoftLight0202(unittest.TestCase):
-    # Erin 2026-12-25: "hes horrifying" (scary side-lit plush) +
+    # product direction (2026-12-25): "hes horrifying" (scary side-lit plush) +
     # "only have it rain over him my integrated gpu cant handle
     # that many particles".
+    # UI: local weather overlay around the character.
     def test_rain_only_over_buddy_fewer_particles(self):
         main = (ROOT/"qml/Main.qml").read_text()
         for token in ["spawnLocalRain(mode, 26)",
@@ -1469,6 +1692,7 @@ class LocalRainSoftLight0202(unittest.TestCase):
         self.assertGreaterEqual(-0.28, -0.72)
         self.assertLessEqual(-0.28 + 1.56, 1.72)
 
+    # Regression test: soft frontal plush lighting.
     def test_soft_frontal_plush_lighting(self):
         trio=(ROOT/"qml/DeskTrio3D.qml").read_text()
         for token in ["Soft cartoon lighting","castShadow: true",
@@ -1477,14 +1701,17 @@ class LocalRainSoftLight0202(unittest.TestCase):
             self.assertIn(token,trio,token)
         for gone in ["brightness: 1.45","eulerRotation.y: -32"]:
             self.assertNotIn(gone,trio,gone)
+    # Regression test: version 0203.
     def test_version_0203(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","packaging/desktop-buddy-build.sh",
                   "README.md","docs/BRIDGE.md","tools/buddy_bridge.py"]:
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
+    # Regression test: companion clickable mask never cached lost.
+    # UI: character overlay canvas.
     def test_buddy_clickable_mask_never_cached_lost(self):
-        # Erin 2026-12-25: "hes not clickable now probably something
+        # product direction (2026-12-25): "hes not clickable now probably something
         # to do with the first fix of the cursor being way off".
         # Root cause class: v0.20 mask cache could cache a mask
         # sent before C++ had the window / before layer-shell show,
@@ -1517,8 +1744,10 @@ class LocalRainSoftLight0202(unittest.TestCase):
         self.assertTrue(by-size*0.55 <= by+size/2 <= by+size*1.08)
 
 
+# OpaqueMenusPanels0204: Owns the opaque menus panels 0204 state and behaviour. UI: right-click control panel.
 class OpaqueMenusPanels0204(unittest.TestCase):
-    # Erin 2026-12-25: "i dont like his translucentmenus its har to read"
+    # product direction (2026-12-25): "i dont like his translucentmenus its har to read"
+    # UI: right-click control panel.
     def test_menus_panels_controls_opaque_readable(self):
         main=(ROOT/"qml/Main.qml").read_text()
         for token in ['readonly property color uiBg: "#f4f4f5"',
@@ -1551,6 +1780,7 @@ class OpaqueMenusPanels0204(unittest.TestCase):
         bg=lum('#f4f4f5')
         for fg in ['#1c1c1e','#4a4a4f','#6e4700']:
             self.assertGreater((bg+0.05)/(lum(fg)+0.05), 7, fg)
+    # Regression test: version 0204.
     def test_version_0204(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","packaging/desktop-buddy-build.sh",
@@ -1558,7 +1788,10 @@ class OpaqueMenusPanels0204(unittest.TestCase):
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# DeskTrioGit0240: Owns the desk trio git 0240 state and behaviour. UI: character overlay canvas.
 class DeskTrioGit0240(unittest.TestCase):
+    # Regression test: trio pack and old characters gone.
+    # UI: character overlay canvas.
     def test_trio_pack_and_old_characters_gone(self):
         import json
         pack=json.loads((ROOT/"characters/desk-trio/character.json").read_text())
@@ -1567,11 +1800,15 @@ class DeskTrioGit0240(unittest.TestCase):
         main=(ROOT/"qml/Main.qml").read_text()
         for banned in ["snail-duo","drawSnailDuo","pushy-pully","ClayKid","Gumby","Pokey"]:
             self.assertNotIn(banned,main,banned)
+    # Regression test: trio animations wired.
+    # UI: character overlay canvas.
     def test_trio_animations_wired(self):
         main=(ROOT/"qml/Main.qml").read_text()
         for token in ['root.play("jump")','root.play("bow")','seq === "git-push"',
                       'seq === "git-pull"','seq === "git-merge"','cp.eyes.open']:
             self.assertIn(token,main,token)
+    # Regression test: git antics everywhere.
+    # UI: character overlay canvas.
     def test_git_antics_everywhere(self):
         main=(ROOT/"qml/Main.qml").read_text()
         beh=(ROOT/"tools/behaviors.py").read_text()
@@ -1580,13 +1817,16 @@ class DeskTrioGit0240(unittest.TestCase):
             self.assertIn(name,main,name); self.assertIn(name,beh,name)
             self.assertGreaterEqual(dsl.count(name),2,name)
         self.assertIn("paperclip",(ROOT/"README.md").read_text().lower())
+    # Regression test: version 0240.
     def test_version_0240(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","README.md"]:
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
+# PlainTabsPerf0230: Owns the plain tabs performance 0230 state and behaviour.
 class PlainTabsPerf0230(unittest.TestCase):
-    # Erin 2026-12-26: "biddy is unusably slow" + settings panes in
+    # product direction (2026-12-26): "biddy is unusably slow" + settings panes in
     # tabs, remove theming, simple/understandable/elegant.
+    # UI: settings section of the right-click panel.
     def test_settings_tabbed_panes_plain(self):
         main=(ROOT/"qml/Main.qml").read_text()
         for token in ["property int settingsTab: 0",
@@ -1604,6 +1844,7 @@ class PlainTabsPerf0230(unittest.TestCase):
         for gone in ['border.color: "#3c40c6"','border.color: "#40e0d0"',
                      'border.color: "#0339F8"','uiBg: "#101827"']:
             self.assertNotIn(gone,main,gone)
+    # Regression test: adaptive frame and small canvas.
     def test_adaptive_frame_and_small_canvas(self):
         main=(ROOT/"qml/Main.qml").read_text()
         for token in ["readonly property bool frameActive",
@@ -1626,6 +1867,7 @@ class PlainTabsPerf0230(unittest.TestCase):
         cpp=(ROOT/"cpp/main.cpp").read_text()
         self.assertIn("fmt.setSamples(0)",cpp)
         self.assertIn("fmt.setAlphaBufferSize(8);",cpp)
+    # Regression test: version 0231.
     def test_version_0231(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","packaging/desktop-buddy-build.sh",
@@ -1633,8 +1875,9 @@ class PlainTabsPerf0230(unittest.TestCase):
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# RowPolishLoop0231: Owns the row polish loop 0231 state and behaviour.
 class RowPolishLoop0231(unittest.TestCase):
-    # Erin 2026-12-26 screenshot: endless
+    # product direction (2026-12-26) screenshot: endless
     # "qrc:/buddy/Main.qml:3258:17 QML Row: Row called polish()
     # inside updatePolish() of Row" spam (v0.22.0 line; same Row
     # at 3326 in v0.24.0). Cause: the install-voice TextField was
@@ -1642,17 +1885,20 @@ class RowPolishLoop0231(unittest.TestCase):
     # and the Row had no explicit width, so it sized itself from
     # the field that sized itself from the Row — a layout
     # feedback loop pegging CPU even with settings closed.
+    # UI: talk controls and speech bubble.
     def test_install_voice_row_no_circular_width(self):
         main=(ROOT/"qml/Main.qml").read_text()
         self.assertIn("Row { id: installVoiceRow; spacing: 6; width: paneVoice.width",main)
         self.assertIn("width: installVoiceRow.width - 90",main)
         self.assertNotIn("width: parent.width - 90",main)
+    # Regression test: no anchor on row managed child.
     def test_no_anchor_on_row_managed_child(self):
         # Positioners manage their children's x/y; an anchor on a
         # Row child fights the positioner (same polish family).
         main=(ROOT/"qml/Main.qml").read_text()
         self.assertNotIn("anchors.verticalCenter: parent.verticalCenter",main)
         self.assertIn('text: "Mode:"; color: root.uiMuted; height: 34; verticalAlignment: Text.AlignVCenter',main)
+    # Regression test: version 0231.
     def test_version_0231(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","packaging/desktop-buddy-build.sh",
@@ -1661,11 +1907,14 @@ class RowPolishLoop0231(unittest.TestCase):
             self.assertNotIn("0.23.1",(ROOT/f).read_text(),f)
 
 
+# PaperTricks0250: Owns the paper tricks 0250 state and behaviour. UI: character overlay canvas.
 class PaperTricks0250(unittest.TestCase):
-    # Erin 2026-12-26: sheet rolls up/unrolls, paper airplane flies
+    # product direction (2026-12-26): sheet rolls up/unrolls, paper airplane flies
     # around, origami folds itself into dove/mantis/etc.
     NAMES=["paper-roll","paper-airplane","origami-dove",
            "origami-mantis","origami-showcase"]
+    # Regression test: antics catalogued everywhere.
+    # UI: character overlay canvas.
     def test_antics_catalogued_everywhere(self):
         import animdsl, behaviors as _b
         for n in self.NAMES:
@@ -1675,6 +1924,7 @@ class PaperTricks0250(unittest.TestCase):
                       "characters/desk-trio/character.json","README.md"]:
                 self.assertIn(n,(ROOT/f).read_text(),f+" "+n)
         self.assertEqual(len(animdsl.ANTICS),103)
+    # Regression test: 3 d roll plane origami.
     def test_3d_roll_plane_origami(self):
         trio=(ROOT/"qml/DeskTrio3D.qml").read_text()
         for token in ["rollAmt","planeAmt","flyAmt","origamiKind",
@@ -1687,6 +1937,7 @@ class PaperTricks0250(unittest.TestCase):
             self.assertIn(token,trio,token)
         for kind in ['"dove"','"mantis"','"crane"','"frog"','"boat"']:
             self.assertIn(kind,trio,kind)
+    # Regression test: 2 d fallback and UI.
     def test_2d_fallback_and_ui(self):
         main=(ROOT/"qml/Main.qml").read_text()
         for token in ["rolled-up scroll","classic dart airplane, plain paper",
@@ -1702,6 +1953,7 @@ class PaperTricks0250(unittest.TestCase):
                       "Origami dove!","Origami mantis!","Origami crane!",
                       "103 antics"]:
             self.assertIn(token,main,token)
+    # Regression test: version 0250.
     def test_version_0250(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","packaging/desktop-buddy-build.sh",
@@ -1709,9 +1961,11 @@ class PaperTricks0250(unittest.TestCase):
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# PaperclipLimbs0260: Owns the paperclip limbs 0260 state and behaviour. UI: character overlay canvas.
 class PaperclipLimbs0260(unittest.TestCase):
-    # Erin 2026-12-26: "give the paper clip stick figure arms and
+    # product direction (2026-12-26): "give the paper clip stick figure arms and
     # legs as well" (like the pencil's), 3D + 2D, animated.
+    # UI: character overlay canvas.
     def test_3d_paperclip_stick_arms_legs(self):
         trio=(ROOT/"qml/DeskTrio3D.qml").read_text()
         for token in ["give the paper clip stick figure arms and",
@@ -1734,6 +1988,8 @@ class PaperclipLimbs0260(unittest.TestCase):
         # exactly the trio's stick limbs: paper 2 arms + 2 stubby
         # legs + pencil 4 + paperclip 4 (mantis plain origami, no sticks)
         self.assertEqual(trio.count("Stick {"),16)
+    # Regression test: 2 d paperclip stick arms legs.
+    # UI: character overlay canvas.
     def test_2d_paperclip_stick_arms_legs(self):
         main=(ROOT/"qml/Main.qml").read_text()
         for token in ["paperclip (stick arms/legs, jumps + bows)",
@@ -1743,6 +1999,7 @@ class PaperclipLimbs0260(unittest.TestCase):
                       "stick(car[0], car[1], 42, cp.armR.rotateZ - 0.3)",
                       "bow bends FORWARD for all characters"]:
             self.assertIn(token,main,token)
+    # Regression test: docs and version 0260.
     def test_docs_and_version_0260(self):
         self.assertIn("paperclip and pencil have",
                       (ROOT/"README.md").read_text())
@@ -1755,11 +2012,13 @@ class PaperclipLimbs0260(unittest.TestCase):
             self.assertNotIn("0.26.0",(ROOT/f).read_text(),f)
 
 
+# PaperLimbs0270: Owns the paper limbs 0270 state and behaviour. UI: character overlay canvas.
 class PaperLimbs0270(unittest.TestCase):
-    # Erin 2026-12-26: "do very small stubby stick figure legs for
+    # product direction (2026-12-26): "do very small stubby stick figure legs for
     # the paper he can have normal length stick figure arms but when
     # hes folding or rolling or turning into anything dont show the
     # arms in those animations"
+    # UI: character overlay canvas.
     def test_3d_paper_arms_stubby_legs(self):
         trio=(ROOT/"qml/DeskTrio3D.qml").read_text()
         for token in ["very small stubby stick figure legs for",
@@ -1782,6 +2041,8 @@ class PaperLimbs0270(unittest.TestCase):
         for token in ['seq === "paper-roll"','seq === "paper-airplane"',
                       'seq.indexOf("origami-") === 0']:
             self.assertIn(token,trio,token)
+    # Regression test: 2 d paper arms stubby legs.
+    # UI: character overlay canvas.
     def test_2d_paper_arms_stubby_legs(self):
         main=(ROOT/"qml/Main.qml").read_text()
         for token in ["very small stubby stick",
@@ -1796,6 +2057,7 @@ class PaperLimbs0270(unittest.TestCase):
                       "stick(par2[0], par2[1], 44, cp.armR.rotateZ - 0.3)"]:
             self.assertIn(token,main,token)
         self.assertNotIn("stick(-24, -34, 30",main)
+    # Regression test: docs and version 0270.
     def test_docs_and_version_0270(self):
         self.assertIn("very small stubby",
                       (ROOT/"README.md").read_text())
@@ -1808,10 +2070,12 @@ class PaperLimbs0270(unittest.TestCase):
             self.assertNotIn("0.26.0",(ROOT/f).read_text(),f)
 
 
+# PlainPaperDartJet0280: Owns the plain paper dart jet 0280 state and behaviour. UI: character overlay canvas.
 class PlainPaperDartJet0280(unittest.TestCase):
-    # Erin 2026-12-26: "no eyes arms legs or mouth or eyebrows
+    # product direction (2026-12-26): "no eyes arms legs or mouth or eyebrows
     # when while folding or flying around" + reference photos:
     # classic long-nosed dart, complex blue origami jet.
+    # UI: character overlay canvas.
     def test_3d_no_face_limbs_transforming(self):
         trio=(ROOT/"qml/DeskTrio3D.qml").read_text()
         for token in ["no eyes arms legs or mouth or eyebrows",
@@ -1831,6 +2095,8 @@ class PlainPaperDartJet0280(unittest.TestCase):
         # no mantis eyes/sticks, no face on any folded shape
         for gone in ["big eye","face peeking","face riding"]:
             self.assertNotIn(gone,trio,gone)
+    # Regression test: 2 d no face limbs transforming.
+    # UI: character overlay canvas.
     def test_2d_no_face_limbs_transforming(self):
         main=(ROOT/"qml/Main.qml").read_text()
         for token in ["NO eyes/brows/mouth, NO stick arms, NO stick legs",
@@ -1846,6 +2112,7 @@ class PlainPaperDartJet0280(unittest.TestCase):
             self.assertIn(token,main,token)
         # morph shapes draw no faces: only clip/pencil/flat-sheet
         self.assertEqual(main.count("face(fp[0]"),1)
+    # Regression test: docs and version 0280.
     def test_docs_and_version_0280(self):
         self.assertIn("no eyes, eyebrows, mouth",
                       (ROOT/"README.md").read_text())
@@ -1860,9 +2127,11 @@ class PlainPaperDartJet0280(unittest.TestCase):
             self.assertNotIn("0.27.0",(ROOT/f).read_text(),f)
 
 
+# JengaJigsaw0290: Owns the jenga jigsaw 0290 state and behaviour. UI: snapshot game overlay.
 class JengaJigsaw0290(unittest.TestCase):
-    # Joel via Dr: icon Jenga + desktop jigsaw; Erin 2026-12-26:
+    # the project owner via Dr: icon Jenga + desktop jigsaw; product direction (2026-12-26):
     # "Build both, Jenga then jigsaw".
+    # UI: snapshot game overlay.
     def test_jenga_game(self):
         main=(ROOT/"qml/Main.qml").read_text()
         for token in ["Icon Jenga","function setupJenga()",
@@ -1874,6 +2143,8 @@ class JengaJigsaw0290(unittest.TestCase):
                       '"🗼 Play Icon Jenga"','startGame("jenga")',
                       "jengaBest"]:
             self.assertIn(token,main,token)
+    # Regression test: jigsaw game.
+    # UI: snapshot game overlay.
     def test_jigsaw_game(self):
         main=(ROOT/"qml/Main.qml").read_text()
         for token in ["Desktop Jigsaw","function setupJigsaw()",
@@ -1887,6 +2158,7 @@ class JengaJigsaw0290(unittest.TestCase):
         # tiles are snapshot slices offset per home cell
         self.assertIn("x: -tileItem.tile.col * tileItem.tileW",main)
         self.assertIn("y: -tileItem.tile.row * tileItem.tileH",main)
+    # Regression test: wiring everywhere.
     def test_wiring_everywhere(self):
         for f,tokens in [
             ("cpp/main.cpp",['"jenga","jigsaw"']),
@@ -1902,6 +2174,7 @@ class JengaJigsaw0290(unittest.TestCase):
                       'startGame("jigsaw"); return true',
                       'root.startGame("jenga")','root.startGame("jigsaw")']:
             self.assertIn(token,main,token)
+    # Regression test: docs and version 0290.
     def test_docs_and_version_0290(self):
         for f in ["CMakeLists.txt","cpp/main.cpp","packaging/desktop-buddy.launcher",
                   "packaging/build-deb.sh","packaging/desktop-buddy-build.sh",
@@ -1910,8 +2183,9 @@ class JengaJigsaw0290(unittest.TestCase):
             self.assertNotIn("0.28.0",(ROOT/f).read_text(),f)
 
 
+# TabbedRightClickMenu0300: Owns the tabbed right click menu 0300 state and behaviour. UI: right-click control panel.
 class TabbedRightClickMenu0300(unittest.TestCase):
-    # Erin 2026-12-27: "desktop buddy still has that huge right
+    # product direction (2026-12-27): "desktop buddy still has that huge right
     # click menu id rather it be some kinda tabbed categorized
     # thing than scrolling pages thats why i was doing a settings
     # tabbed thing" -- right-click is now a tabbed panel like
@@ -1921,6 +2195,7 @@ class TabbedRightClickMenu0300(unittest.TestCase):
         start=self.qml.index("id: menuPanel")
         end=self.qml.index("// Settings panel (right-click buddy -> Settings).")
         self.menu=self.qml[start:end]
+    # Regression test: categories and pinned footer.
     def test_categories_and_pinned_footer(self):
         for token in ["property int menuTab: 0",
                       'text: "Quick"','text: "Antics"','text: "Paper"',
@@ -1937,6 +2212,8 @@ class TabbedRightClickMenu0300(unittest.TestCase):
                       'text: "⚙ Settings"','text: "✖ Quit buddy"',
                       "function openMenu()","function closeMenu()"]:
             self.assertIn(token,self.qml,token)
+    # Regression test: no scrolling huge menu.
+    # UI: right-click control panel.
     def test_no_scrolling_huge_menu(self):
         # old one-list Menu and its submenu are gone everywhere
         for gone in ["OpaqueMenuItem","OpaqueMenuSeparator","menu.popup()",
@@ -1954,6 +2231,7 @@ class TabbedRightClickMenu0300(unittest.TestCase):
         self.assertLessEqual(total,488)
         self.assertIn("height: Math.min(488, root.height - 16)",self.menu)
         self.assertIn("width: Math.min(560, root.width - 16)",self.menu)
+    # Regression test: every old action still reachable.
     def test_every_old_action_still_reachable(self):
         # every action from the old huge menu, now categorized
         for token in ['root.play("wave")','root.play("dance")',
@@ -1993,6 +2271,8 @@ class TabbedRightClickMenu0300(unittest.TestCase):
         # 54 categorized action buttons (47 + 7 fidgets)
         self.assertEqual(self.menu.count("MenuActionButton {"),54)
         self.assertGreaterEqual(self.menu.count("root.closeMenu()"),47)
+    # Regression test: right click mask escape wiring.
+    # UI: destruction playground overlay.
     def test_right_click_mask_escape_wiring(self):
         # both right-click sites (buddy + destruction aim) open it
         self.assertEqual(self.qml.count(
@@ -2011,6 +2291,7 @@ class TabbedRightClickMenu0300(unittest.TestCase):
         # opening Settings from the footer closes the panel
         self.assertIn("menuPanel.visible = false\n        panel.visible = true",
                       self.qml)
+    # Regression test: docs and version 0300.
     def test_docs_and_version_0300(self):
         readme=(ROOT/"README.md").read_text()
         for token in ["tabbed, categorized panel",
@@ -2026,7 +2307,10 @@ class TabbedRightClickMenu0300(unittest.TestCase):
             self.assertNotIn("0.29.0",(ROOT/f).read_text(),f)
 
 
+# FidgetToys0310: Owns the fidget toys 0310 state and behaviour. UI: fidget toy panel.
 class FidgetToys0310(unittest.TestCase):
+    # Regression test: seven fidgets local only.
+    # UI: fidget toy panel.
     def test_seven_fidgets_local_only(self):
         qml=(ROOT/"qml/Main.qml").read_text()
         for kind in ["tiles","squeeze","loop","spinner","clacker","sand","handspinner"]:
@@ -2047,11 +2331,14 @@ class FidgetToys0310(unittest.TestCase):
         self.assertIn("Seven fidget toys (v0.34.0)",readme)
 
 
+# SoloCharacter0320: Owns the solo character 0320 state and behaviour. UI: character overlay canvas.
 class SoloCharacter0320(unittest.TestCase):
+    # Regression test: one at a time default crate trio settings only.
+    # UI: settings section of the right-click panel.
     def test_one_at_a_time_default_crate_trio_settings_only(self):
         qml=(ROOT/"qml/Main.qml").read_text()
         trio=(ROOT/"qml/DeskTrio3D.qml").read_text()
-        # default: trio OFF, crate solo front/centre (Erin 2026-12-29)
+        # default: trio OFF, crate solo front/centre (product direction (2026-12-29))
         self.assertIn("property bool trioAll: cfg.trioAll === true",qml)
         self.assertIn('? cfg.soloCharacter : "crate"',qml)
         self.assertIn("cfg.trioAll = trioAll; cfg.soloCharacter = soloCharacter",qml)
@@ -2077,7 +2364,10 @@ class SoloCharacter0320(unittest.TestCase):
         self.assertIn("0.34.0",readme)
 
 
+# BowBendForward0321: Owns the bow bend forward 0321 state and behaviour. UI: character overlay canvas.
 class BowBendForward0321(unittest.TestCase):
+    # Regression test: bows bends forward all characters.
+    # UI: character overlay canvas.
     def test_bow_bends_forward_all_characters(self):
         trio=(ROOT/"qml/DeskTrio3D.qml").read_text()
         qml=(ROOT/"qml/Main.qml").read_text()
@@ -2100,7 +2390,9 @@ class BowBendForward0321(unittest.TestCase):
         self.assertIn("0.34.0",readme)
 
 
+# RenameCargoToys0331: Owns the rename cargo toys 0331 state and behaviour. UI: fidget toy panel.
 class RenameCargoToys0331(unittest.TestCase):
+    # Regression test: display name and compat aliases.
     def test_display_name_and_compat_aliases(self):
         name="Cargo Toys-Build Break"
         for f in ["README.md","qml/Main.qml","cpp/main.cpp",
@@ -2123,7 +2415,10 @@ class RenameCargoToys0331(unittest.TestCase):
             self.assertIn("0.34.0",(ROOT/f).read_text(),f)
 
 
+# CrateDefault0340: Owns the crate default 0340 state and behaviour. UI: character overlay canvas.
 class CrateDefault0340(unittest.TestCase):
+    # Regression test: crate front centre default.
+    # UI: character overlay canvas.
     def test_crate_front_centre_default(self):
         qml=(ROOT/"qml/Main.qml").read_text()
         trio=(ROOT/"qml/DeskTrio3D.qml").read_text()

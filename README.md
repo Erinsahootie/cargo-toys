@@ -3,7 +3,7 @@
 An animated companion who **lives on your desktop** — one at a
 time by default, all three together only if you turn on
 Trio in Settings. Front and centre by default is the **crate**
-(Erin 2026-12-29): a wooden shipping crate with eyes, eyebrows,
+(2026-12-29): a wooden shipping crate with eyes, eyebrows,
 mouth and stick-figure arms and legs. Also pickable in Settings:
 a **paperclip**, a **sheet of paper**, and a **pencil**, cartoon
 style with eyes, eyebrows and mouths. In Trio the crate stands
@@ -15,8 +15,7 @@ stick legs — and while it is folding, rolling, flying or
 origami-folded it is plain paper: no eyes, eyebrows, mouth,
 arms or legs at all, until it is a flat sheet again. They walk along the bottom
 of the screen or **on top of the Bright & Cool Dock**, wave, think,
-type, sleep, dance… These are the **only characters** (Erin
-2026-12-26; the bear/Angel/snails are removed).
+type, sleep, dance… These are the **only characters** (2026-12-26; the bear/Angel/snails are removed).
 
 GPL-3.0-or-later. **True 3D rendered, GPU**: procedural QtQuick3D
 meshes (wooden plank crate with frame battens, metallic double-loop paperclip wire, white ruled sheet with
@@ -92,7 +91,7 @@ antics** from a no-repeat shuffle bag — digging, butterfly chases,
 skateboarding, yoga, karaoke, honey-pot raids, and sitting chilling
 in front of his TV prop with popcorn + remote laughing at the show
 (`watch-tv`), sitting on the taskbar with legs dangling (`sit-taskbar`), leaning back in either bottom corner against the side edge with feet up on the taskbar (`corner-lounge`, also Settings lounge perches), walking the whole screen perimeter (`walk-perimeter`), and **Christmas** (`christmas`: Santa hat, decorated tree with twinkling lights + star, presents, snow over him — right-click → 🎄 Christmas) — plus bear/tech jokes spaced minutes apart (dirty
-adult jokes only if Erin turns on Settings → 🔞 Adult humor).
+adult jokes only if the maintainer turns on Settings → 🔞 Adult humor).
 Antic/joke spacing is adjustable so he stays entertaining, not
 annoying. His original lives-in-the-GUI sequences include:
 **lives-in-the-GUI sequences**: notices the trash can, dribbles a
@@ -199,7 +198,7 @@ shoots at your cursor.
 ## Angel / Dr. Useful hook-in
 Localhost API + `buddyctl` — see [docs/CONNECTOR.md](docs/CONNECTOR.md):
 ```
-buddyctl say "Hi Erin!" --anim wave
+buddyctl say "Hi there!" --anim wave
 buddyctl animate dance
 buddyctl antic trash-basketball   # or read-paper, knock-window, …
 buddyctl antic                    # list all GUI antics
@@ -251,7 +250,7 @@ Examples shipped: moonwalk, superhero-landing, tea-party, orbit-spin
 ## Connect Dr. Useful / Angel (clubhouse bridge) 🌉
 Dr can't call the localhost API from his side, and we never expose it.
 Instead `buddy-bridge` runs on this box and **polls the clubhouse
-outbound**: Dr/Angel post `buddy say Hi Erin! --anim wave` /
+outbound**: Dr/Angel post `buddy say Hi there! --anim wave` /
 `buddy animate dance` / `buddy antic trash-basketball` /
 `buddy check performance` / `buddy walk right` / `buddy joke` / `buddy fact` /
 `buddy script […]` in the `#buddy` room, the bridge runs it
